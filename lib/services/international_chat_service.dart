@@ -14,6 +14,22 @@ class ConversationLookupException implements Exception {
   String toString() => 'ConversationLookupException($messageKey)';
 }
 
+/// A candidate conversation when more than one doc exists for the same pair.
+class ConversationMatch {
+  const ConversationMatch({
+    required this.id,
+    this.lastMessageAt,
+    this.updatedAt,
+  });
+
+  final String id;
+  final DateTime? lastMessageAt;
+  final DateTime? updatedAt;
+
+  /// Recency used to pick among duplicates: lastMessageAt, else updatedAt.
+  DateTime? get activityAt => lastMessageAt ?? updatedAt;
+}
+
 /// Regras centralizadas de conversa internacional (país = homeCountryCode).
 class InternationalChatService {
   InternationalChatService._();
@@ -45,10 +61,7 @@ class InternationalChatService {
     return DmCountryRelation.international;
   }
 
-  static bool isPremiumActive(
-    Map<String, dynamic>? data, {
-    DateTime? now,
-  }) {
+  static bool isPremiumActive(Map<String, dynamic>? data, {DateTime? now}) {
     return PremiumAccessService.isPremiumActiveFromData(data, now: now);
   }
 
@@ -128,8 +141,73 @@ class InternationalChatService {
   }
 
   static String pairKey(String a, String b) {
-    final list = [a, b]..sort();
+    final list = [a.trim(), b.trim()]..sort();
     return '${list[0]}_${list[1]}';
+  }
+
+  /// Canonical (sorted) pairKey used in lookups and on newly created docs.
+  static String sortedPairKey(String a, String b) => pairKey(a, b);
+
+  static DateTime? dateTimeFrom(dynamic raw) {
+    if (raw == null) return null;
+    if (raw is DateTime) return raw.toUtc();
+    if (raw is Timestamp) return raw.toDate().toUtc();
+    return null;
+  }
+
+  static ConversationMatch? matchFromData(
+    String id,
+    Map<String, dynamic>? data,
+  ) {
+    final trimmed = id.trim();
+    if (trimmed.isEmpty) return null;
+    return ConversationMatch(
+      id: trimmed,
+      lastMessageAt: dateTimeFrom(data?['lastMessageAt']),
+      updatedAt: dateTimeFrom(data?['updatedAt']),
+    );
+  }
+
+  /// Among docs for the same pair, pick the most recently active.
+  /// Uses [ConversationMatch.activityAt] (`lastMessageAt` ?? `updatedAt`).
+  /// If times are missing or tied, prefers [deterministicId].
+  static String? selectPreferredConversationId({
+    required String deterministicId,
+    required List<ConversationMatch> matches,
+  }) {
+    final seen = <String>{};
+    final cleaned = <ConversationMatch>[];
+    for (final match in matches) {
+      final id = match.id.trim();
+      if (id.isEmpty || !seen.add(id)) continue;
+      cleaned.add(
+        ConversationMatch(
+          id: id,
+          lastMessageAt: match.lastMessageAt,
+          updatedAt: match.updatedAt,
+        ),
+      );
+    }
+    if (cleaned.isEmpty) return null;
+    if (cleaned.length == 1) return cleaned.first.id;
+
+    final det = deterministicId.trim();
+    cleaned.sort((a, b) {
+      final byActivity = _compareNullableDateDesc(a.activityAt, b.activityAt);
+      if (byActivity != 0) return byActivity;
+      final aDet = a.id == det ? 0 : 1;
+      final bDet = b.id == det ? 0 : 1;
+      if (aDet != bDet) return aDet - bDet;
+      return a.id.compareTo(b.id);
+    });
+    return cleaned.first.id;
+  }
+
+  static int _compareNullableDateDesc(DateTime? a, DateTime? b) {
+    if (a == null && b == null) return 0;
+    if (a == null) return 1;
+    if (b == null) return -1;
+    return b.compareTo(a);
   }
 
   /// Decide o id de uma conversa já existente (legado ou determinístico).
@@ -159,19 +237,51 @@ class InternationalChatService {
     final db = firestore ?? FirebaseFirestore.instance;
     final key = pairKey(myUid, otherUid);
     final conversations = db.collection('conversations');
+    final matches = <ConversationMatch>[];
+    final seen = <String>{};
 
-    try {
-      final direct = await conversations.doc(key).get();
-      if (direct.exists) return direct.id;
-    } catch (_) {
-      throw ConversationLookupException(
-          'user_search_conversation_lookup_error');
+    void addSnap(DocumentSnapshot<Map<String, dynamic>> doc) {
+      if (!doc.exists || !seen.add(doc.id)) return;
+      final match = matchFromData(doc.id, doc.data());
+      if (match != null) matches.add(match);
     }
 
     try {
-      final byPairKey =
-          await conversations.where('pairKey', isEqualTo: key).limit(5).get();
-      if (byPairKey.docs.isNotEmpty) return byPairKey.docs.first.id;
+      final direct = await conversations.doc(key).get();
+      addSnap(direct);
+    } catch (_) {
+      throw ConversationLookupException(
+        'user_search_conversation_lookup_error',
+      );
+    }
+
+    try {
+      // Always query the canonical sorted pairKey (legacy docs may still
+      // store the unsorted uid_uid form; that is covered below).
+      final byPairKey = await conversations
+          .where('pairKey', isEqualTo: key)
+          .limit(20)
+          .get();
+      for (final doc in byPairKey.docs) {
+        addSnap(doc);
+      }
+    } catch (_) {}
+
+    try {
+      // Legacy unsorted pairKey, so a match is not missed and a new doc
+      // is not created when one already exists.
+      final reversed = '${otherUid.trim()}_${myUid.trim()}';
+      if (reversed != key &&
+          otherUid.trim().isNotEmpty &&
+          myUid.trim().isNotEmpty) {
+        final byLegacyKey = await conversations
+            .where('pairKey', isEqualTo: reversed)
+            .limit(20)
+            .get();
+        for (final doc in byLegacyKey.docs) {
+          addSnap(doc);
+        }
+      }
     } catch (_) {}
 
     try {
@@ -180,15 +290,19 @@ class InternationalChatService {
           .limit(_legacyPageSize)
           .get();
       for (final doc in snap.docs) {
-        final parts = (doc.data()['participants'] as List?)
+        final parts =
+            (doc.data()['participants'] as List?)
                 ?.map((e) => e.toString())
                 .toList() ??
             const <String>[];
-        if (parts.contains(otherUid)) return doc.id;
+        if (parts.contains(otherUid)) addSnap(doc);
       }
     } catch (_) {}
 
-    return null;
+    return selectPreferredConversationId(
+      deterministicId: key,
+      matches: matches,
+    );
   }
 
   static Future<bool> conversationExists(
@@ -230,10 +344,7 @@ class InternationalChatService {
         'updatedAt': FieldValue.serverTimestamp(),
         'lastMessage': '',
         'lastMessageAt': FieldValue.serverTimestamp(),
-        'unread': {
-          myUid: 0,
-          otherUid: 0,
-        },
+        'unread': {myUid: 0, otherUid: 0},
       });
     });
     return ref.id;

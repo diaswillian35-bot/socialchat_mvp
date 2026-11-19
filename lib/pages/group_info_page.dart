@@ -84,11 +84,6 @@ class _GroupInfoPageState extends State<GroupInfoPage>
   DocumentReference<Map<String, dynamic>> get _groupRef =>
       FirebaseFirestore.instance.collection('groups').doc(widget.groupId);
 
-  String _buildConversationId(String a, String b) {
-    final ids = [a.trim(), b.trim()]..sort();
-    return '${ids[0]}_${ids[1]}';
-  }
-
   @override
   void initState() {
     super.initState();
@@ -1008,46 +1003,44 @@ class _GroupInfoPageState extends State<GroupInfoPage>
     }
 
     try {
-      final conversationId = _buildConversationId(myUid, otherUid);
+      final myData = await InternationalChatService.fetchActiveUserData(myUid);
+      final otherData =
+          await InternationalChatService.fetchActiveUserData(otherUid);
 
-      final convRef = FirebaseFirestore.instance
-          .collection('conversations')
-          .doc(conversationId);
+      if (myData == null || otherData == null) {
+        if (mounted) _toast(t.get('profile_no_longer_available'));
+        return;
+      }
 
-      final snap = await convRef.get();
+      final canSend = InternationalChatService.canSendMessage(
+        senderData: myData,
+        recipientData: otherData,
+      );
 
-      if (!snap.exists) {
-        if (mounted &&
-            await DmBlock.blocksNewChatAny(context, otherUid)) {
-          return;
-        }
-        final myData = await InternationalChatService.fetchUserData(myUid);
-        final otherData =
-            await InternationalChatService.fetchUserData(otherUid);
-        final canSend = InternationalChatService.canSendMessage(
-          senderData: myData ?? {},
-          recipientData: otherData ?? {},
+      if (!canSend) {
+        final exists = await InternationalChatService.conversationExists(
+          myUid,
+          otherUid,
         );
-        if (!canSend) {
+        if (!exists) {
           if (mounted) {
             await InternationalPremiumDialog.showStart(context);
           }
           return;
         }
-
-        await convRef.set({
-          'participants': [myUid, otherUid],
-          'pairKey': conversationId,
-          'createdAt': FieldValue.serverTimestamp(),
-          'updatedAt': FieldValue.serverTimestamp(),
-          'lastMessage': '',
-          'lastMessageAt': null,
-          'unread': {
-            myUid: 0,
-            otherUid: 0,
-          },
-        });
       }
+
+      if (!await InternationalChatService.conversationExists(myUid, otherUid) &&
+          mounted &&
+          await DmBlock.blocksNewChatAny(context, otherUid)) {
+        return;
+      }
+
+      final conversationId =
+          await InternationalChatService.getOrCreateConversation(
+        myUid,
+        otherUid,
+      );
 
       if (!mounted) return;
 
@@ -1061,6 +1054,10 @@ class _GroupInfoPageState extends State<GroupInfoPage>
           ),
         ),
       );
+    } on ConversationLookupException {
+      if (mounted) {
+        _toast(t.get('user_search_conversation_lookup_error'));
+      }
     } catch (e) {
       _toast('${t.get('errorOpeningConversation')}: $e');
     }
