@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../l10n/app_texts.dart';
 
 /// Pop-up de boas-vindas do 1º acesso (sobre a Home, sem foto/logo):
-/// "Quero conhecer pessoas" ou "Só explorar locais e eventos" (liga o modo
-/// Só explorar). Fecha depois da escolha.
+/// "Quero conhecer pessoas" ou "Bloquear mensagens privadas" (aparece
+/// nas listas, com PV bloqueada). Fecha depois da escolha.
 class WelcomeChoiceDialog extends StatefulWidget {
   const WelcomeChoiceDialog({super.key, required this.onChoose});
 
@@ -12,7 +12,7 @@ class WelcomeChoiceDialog extends StatefulWidget {
   /// tocando fora: a pessoa escolhe uma das opções.
   static Future<void> show(
     BuildContext context, {
-    required Future<void> Function(bool exploreOnly) onChoose,
+    required Future<void> Function(bool blockDms) onChoose,
   }) {
     return showDialog<void>(
       context: context,
@@ -21,8 +21,8 @@ class WelcomeChoiceDialog extends StatefulWidget {
     );
   }
 
-  /// Recebe exploreOnly (true = Só explorar).
-  final Future<void> Function(bool exploreOnly) onChoose;
+  /// Recebe blockDms (true = 2º cartão, bloqueia mensagens privadas).
+  final Future<void> Function(bool blockDms) onChoose;
 
   @override
   State<WelcomeChoiceDialog> createState() => _WelcomeChoiceDialogState();
@@ -36,11 +36,11 @@ class _WelcomeChoiceDialogState extends State<WelcomeChoiceDialog> {
 
   bool _busy = false;
 
-  Future<void> _choose(bool exploreOnly) async {
+  Future<void> _choose(bool blockDms) async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await widget.onChoose(exploreOnly);
+      await widget.onChoose(blockDms);
       if (mounted) Navigator.of(context).pop();
     } catch (_) {
       if (!mounted) return;
@@ -57,7 +57,7 @@ class _WelcomeChoiceDialogState extends State<WelcomeChoiceDialog> {
     required IconData icon,
     required String title,
     required String info,
-    required bool exploreOnly,
+    required bool blockDms,
   }) {
     return Material(
       color: Colors.white,
@@ -65,7 +65,7 @@ class _WelcomeChoiceDialogState extends State<WelcomeChoiceDialog> {
       child: InkWell(
         key: key,
         borderRadius: BorderRadius.circular(16),
-        onTap: _busy ? null : () => _choose(exploreOnly),
+        onTap: _busy ? null : () => _choose(blockDms),
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -145,7 +145,7 @@ class _WelcomeChoiceDialogState extends State<WelcomeChoiceDialog> {
               icon: Icons.people_alt_rounded,
               title: t.get('welcome_meet_title'),
               info: t.get('welcome_meet_info'),
-              exploreOnly: false,
+              blockDms: false,
             ),
             const SizedBox(height: 10),
             _option(
@@ -153,7 +153,7 @@ class _WelcomeChoiceDialogState extends State<WelcomeChoiceDialog> {
               icon: Icons.explore_rounded,
               title: t.get('welcome_explore_title'),
               info: t.get('welcome_explore_info'),
-              exploreOnly: true,
+              blockDms: true,
             ),
             const SizedBox(height: 12),
             Text(t.get('welcome_change_later'),

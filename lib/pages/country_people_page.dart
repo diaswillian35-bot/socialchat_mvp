@@ -320,42 +320,19 @@ class _CountryPeoplePageState extends State<CountryPeoplePage>
     );
   }
 
-  /// Barra de baixo: "Não quero conhecer ninguém, só usar o app".
-  /// Mesma lógica do Editar perfil (users + publicUsers, presença).
-  Future<void> _setExploreOnly(bool value) async {
+  /// Desbloqueia o privado (mesmo [DmBlock.unlock] do Menu).
+  Future<void> _unlockDms() async {
     final uid = _myUid;
     if (uid.isEmpty || _savingNearby) return;
-    final previous = _viewerData?['exploreOnly'] == true;
-    if (previous == value) return;
-    final messenger = ScaffoldMessenger.of(context);
-    setState(() {
-      _savingNearby = true;
-      _viewerData = {...?_viewerData, 'exploreOnly': value};
-    });
-    try {
-      await ExploreOnly.setMode(uid, value);
-      if (!mounted) return;
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(
-          content: Text(AppTexts.current.get(value
-              ? 'people_explore_only_now_on'
-              : 'people_explore_only_now_off')),
-        ));
-    } catch (e) {
-      debugPrint('[CountryPeople] exploreOnly: $e');
-      if (!mounted) return;
+    setState(() => _savingNearby = true);
+    final ok = await DmBlock.unlockAndNotify(context);
+    if (!mounted) return;
+    if (ok) {
       setState(() {
-        _viewerData = {...?_viewerData, 'exploreOnly': previous};
+        _viewerData = {...?_viewerData, DmBlock.field: false};
       });
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(
-          content: Text(AppTexts.current.get('save_error')),
-        ));
-    } finally {
-      if (mounted) setState(() => _savingNearby = false);
     }
+    setState(() => _savingNearby = false);
   }
 
   void _invite() {
@@ -448,10 +425,12 @@ class _CountryPeoplePageState extends State<CountryPeoplePage>
           Expanded(child: _buildBody(t)),
         ],
       ),
-      bottomNavigationBar: ExploreOnlyBar(
-        value: _viewerData?['exploreOnly'] == true,
-        onChanged: _savingNearby || _myUid.isEmpty ? null : _setExploreOnly,
-      ),
+      bottomNavigationBar: DmBlock.isBlockedData(_viewerData)
+          ? DmBlockedSelfBar(
+              onUnlock: _savingNearby || _myUid.isEmpty ? null : _unlockDms,
+              unlocking: _savingNearby,
+            )
+          : null,
     );
   }
 

@@ -257,8 +257,8 @@ class _AuthGateState extends State<AuthGate> {
                 if (ctx != null) {
                   WelcomeChoiceDialog.show(
                     ctx,
-                    onChoose: (exploreOnly) => WelcomeChoice.complete(user.uid,
-                        exploreOnly: exploreOnly),
+                    onChoose: (blockDms) => WelcomeChoice.complete(user.uid,
+                        blockDms: blockDms),
                   );
                 }
               }

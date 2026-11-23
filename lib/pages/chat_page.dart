@@ -217,6 +217,7 @@ class _ChatPageState extends State<ChatPage>
   String _otherCountryCode = '';
   Map<String, dynamic> _scopeMyData = {};
   Map<String, dynamic> _scopeOtherData = {};
+  bool _unlockingDm = false;
 
   // ===== Tempo trial (MUNDO) =====
   Timer? _usageTimer;
@@ -1404,6 +1405,19 @@ class _ChatPageState extends State<ChatPage>
       debugPrint('$logPrefix: resumo atualizado');
       debugPrint('$logPrefix: unread atualizado');
     }
+  }
+
+  Future<void> _unlockMyDms() async {
+    if (_unlockingDm) return;
+    setState(() => _unlockingDm = true);
+    final ok = await DmBlock.unlockAndNotify(context);
+    if (!mounted) return;
+    if (ok) {
+      setState(() {
+        _scopeMyData = {..._scopeMyData, DmBlock.field: false};
+      });
+    }
+    if (mounted) setState(() => _unlockingDm = false);
   }
 
   Future<void> _send({String? retryMessageId}) async {
@@ -3313,6 +3327,46 @@ class _ChatPageState extends State<ChatPage>
                                 ),
                                 child: Column(
                                   children: [
+                                    if (dmLockedSelf && !isBlocked) ...[
+                                      Padding(
+                                        padding:
+                                            const EdgeInsets.only(bottom: 8),
+                                        child: Row(
+                                          children: [
+                                            const Icon(
+                                              Icons.lock_outline_rounded,
+                                              size: 18,
+                                              color: _muted,
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                t.get('dm_blocked_self_hint'),
+                                                style: const TextStyle(
+                                                  color: _muted,
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ),
+                                            TextButton(
+                                              key: const Key(
+                                                  'dm_blocked_unlock'),
+                                              onPressed: _unlockingDm
+                                                  ? null
+                                                  : _unlockMyDms,
+                                              child: Text(
+                                                t.get('dm_blocked_unlock'),
+                                                style: const TextStyle(
+                                                  color: _remdyBlue,
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
                                     if (_replyToMessageId != null)
                                       Container(
                                         width: double.infinity,

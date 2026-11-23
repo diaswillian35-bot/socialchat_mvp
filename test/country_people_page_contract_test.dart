@@ -23,12 +23,11 @@ void main() {
     expect(source, contains('people_other_cities_of_state'));
     expect(source, contains('people_near_you_region'));
     expect(source, contains('people_say_hi'));
-    // Barra de baixo: switch Só explorar (mesma lógica do Editar perfil).
-    expect(source, contains('ExploreOnly.setMode(uid, value)'));
-    expect(source, contains('people_explore_only_now_on'));
-    // Falha: volta o switch e mostra erro.
-    expect(source, contains("'exploreOnly': previous"));
-    expect(source, contains("get('save_error')"));
+    // Barra de baixo: aviso de privado bloqueado (desbloqueia via DmBlock).
+    expect(source, contains('DmBlockedSelfBar('));
+    expect(source, contains('DmBlock.unlockAndNotify'));
+    expect(source, isNot(contains('ExploreOnly.setMode(uid, value)')));
+    expect(source, isNot(contains('people_explore_only_now_on')));
     expect(source, contains('Share.share'));
     expect(source, isNot(contains('nearbyCities')));
   });
