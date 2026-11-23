@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:socialchat_mvp/l10n/app_texts.dart';
 import 'package:socialchat_mvp/pages/welcome_choice_page.dart';
@@ -13,11 +14,44 @@ Map<String, dynamic> _load(String code) =>
 
 String _src(String path) => File(path).readAsStringSync();
 
+Future<void> _fonts() async {
+  final dir =
+      '${Platform.environment['FLUTTER_ROOT'] ?? '${Platform.environment['HOME']}/Downloads/flutter'}'
+      '/bin/cache/artifacts/material_fonts';
+  final roboto = FontLoader('Roboto');
+  for (final f in [
+    'Roboto-Regular',
+    'Roboto-Medium',
+    'Roboto-Bold',
+    'Roboto-Black'
+  ]) {
+    final file = File('$dir/$f.ttf');
+    if (file.existsSync()) {
+      roboto
+          .addFont(Future.value(ByteData.sublistView(file.readAsBytesSync())));
+    }
+  }
+  await roboto.load();
+  final icons = File('$dir/MaterialIcons-Regular.otf');
+  if (icons.existsSync()) {
+    final l = FontLoader('MaterialIcons')
+      ..addFont(Future.value(ByteData.sublistView(icons.readAsBytesSync())));
+    await l.load();
+  }
+}
+
 Widget _app(Widget child) => MaterialApp(
-      home: child,
+      debugShowCheckedModeBanner: false,
+      home: RepaintBoundary(key: const Key('shot'), child: child),
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: const ColorScheme.light(primary: Color(0xFF313A5F)),
+        fontFamily: 'Roboto',
+        colorScheme: const ColorScheme.light(
+          primary: Color(0xFF313A5F),
+          onPrimary: Colors.white,
+          surface: Colors.white,
+          onSurface: Color(0xFF111827),
+        ),
       ),
     );
 
@@ -36,18 +70,29 @@ void main() {
     ];
     for (final code in ['pt-BR', 'pt-PT', 'en', 'es', 'fr']) {
       final m = _load(code);
-      final fallback = code == 'pt-PT' ? _load('pt-BR') : const <String, dynamic>{};
       for (final k in keys) {
-        final v = (m[k] ?? fallback[k] ?? '').toString().trim();
-        expect(v, isNotEmpty, reason: '$code $k');
+        expect(m.containsKey(k), isTrue, reason: '$code sem a chave $k');
+        expect((m[k] ?? '').toString().trim(), isNotEmpty, reason: '$code $k');
       }
     }
+    final ptPt = _load('pt-PT');
+    final ptBr = _load('pt-BR');
+    expect(ptPt['welcome_change_later'], isNot(ptBr['welcome_change_later']));
+    expect(ptPt['dm_blocked_self_hint'], isNot(ptBr['dm_blocked_self_hint']));
+    expect(ptPt['welcome_explore_info'], isNot(ptBr['welcome_explore_info']));
     expect(ptBr['welcome_explore_title'], 'Bloquear mensagens privadas');
     expect(ptBr['dm_blocked_meet_hint'],
         'Seu privado está bloqueado. Para conhecer pessoas, desbloqueie.');
     expect(ptBr['dm_blocked_self_hint'],
         'Você está com o seu privado bloqueado. Para conversar, desbloqueie.');
     expect(ptBr['dm_blocked_unlock'], 'Desbloquear');
+    expect(ptPt['welcome_explore_title'], 'Bloquear mensagens privadas');
+    expect(ptPt['welcome_change_later'], 'Pode alterar isto mais tarde no Menu.');
+    expect(ptPt['dm_blocked_self_hint'],
+        'Tem o seu privado bloqueado. Para conversar, desbloqueie.');
+    expect(ptPt['dm_blocked_meet_hint'],
+        'Tem o seu privado bloqueado. Para conhecer pessoas, desbloqueie.');
+    expect(ptPt['dm_blocked_unlock'], 'Desbloquear');
   });
 
   test('WelcomeChoice.complete grava dmBlocked e não exploreOnly', () {
@@ -111,5 +156,29 @@ void main() {
     expect(s, contains('offerUnlock: true'));
     expect(s, contains('unlockAndNotify'));
     expect(s, contains('SnackBarAction'));
+  });
+
+  testWidgets('aviso de privado bloqueado em pt-PT', (tester) async {
+    final merged = <String, dynamic>{..._load('pt-BR'), ..._load('pt-PT')};
+    AppTexts.loadFromMap(merged, const Locale('pt', 'PT'));
+    await _fonts();
+    tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app(Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(title: const Text('Conheça Pessoas')),
+      body: const SizedBox.expand(),
+      bottomNavigationBar: DmBlockedSelfBar(onUnlock: () {}),
+    )));
+    await tester.pumpAndSettle();
+    expect(
+        find.text(
+            'Tem o seu privado bloqueado. Para conhecer pessoas, desbloqueie.'),
+        findsOneWidget);
+    await expectLater(
+      find.byKey(const Key('shot')),
+      matchesGoldenFile('goldens/ptpt_aviso_dm.png'),
+    );
   });
 }

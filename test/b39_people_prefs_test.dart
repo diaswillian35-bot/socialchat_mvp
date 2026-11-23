@@ -129,9 +129,15 @@ void main() {
     }
     test('pt-PT: override só quando difere (resto cai no pt-BR)', () {
       final pt = _load('pt-PT');
+      // Chaves desta mudança têm de existir em pt-PT mesmo quando o
+      // texto coincide com o pt-BR (ex.: "Bloquear mensagens privadas").
+      const allowSame = {'welcome_explore_title'};
       for (final k in keys) {
-        if (pt.containsKey(k)) expect(pt[k], isNot(ptBr[k]), reason: k);
+        if (pt.containsKey(k) && !allowSame.contains(k)) {
+          expect(pt[k], isNot(ptBr[k]), reason: k);
+        }
       }
+      expect(pt.containsKey('welcome_explore_title'), isTrue);
       expect(pt['people_explore_only_switch'],
           'Não quero conhecer ninguém, só usar a app');
     });
