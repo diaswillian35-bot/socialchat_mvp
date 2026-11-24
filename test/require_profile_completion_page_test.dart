@@ -196,4 +196,32 @@ void main() {
     expect(pub['interests'], saved!['interests']);
     expect(pub['profileComplete'], isTrue);
   });
+
+  testWidgets('allowPop usa o texto do PV, volta e esconde Sair', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RequireProfileCompletionPage(
+          initialData: base(photo: false, bio: false, interest: false),
+          uid: 'u1',
+          allowPop: true,
+          titleKey: 'profile_needed_for_dm_title',
+          bodyKey: 'profile_needed_for_dm_body',
+          onSave: (uid, payload) async {},
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Complete seu perfil para conversar'), findsOneWidget);
+    expect(
+      find.text(
+        'Para enviar mensagem privada, adicione foto, bio e pelo menos um interesse.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('require_profile_logout')), findsNothing);
+    expect(tester.widget<PopScope>(find.byType(PopScope).first).canPop, isTrue);
+  });
 }

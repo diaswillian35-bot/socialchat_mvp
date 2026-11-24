@@ -372,19 +372,16 @@ void main() {
       await tester.tap(find.byKey(const Key('profile_photo_pick')));
       expect(picked, 1);
     });
-    test('cadastro bloqueia sem foto; gates mandam conta antiga sem foto', () {
+    test('cadastro curto entra sem foto; Completar perfil pede a foto no PV', () {
       final e = _src('lib/pages/edit_profile_page.dart');
       expect(e.contains('ProfilePhotoPicker('), isTrue);
+      expect(e.contains('profile_photo_required'), isTrue);
+      expect(_src('lib/pages/splash_page.dart'), contains('SignupCityPage'));
+      expect(_src('lib/pages/auth_gate.dart'), contains('SignupCityPage'));
       expect(
-          e.contains("_err = AppTexts.current.get('profile_photo_required')"),
-          isTrue);
-      expect(
-          _src('lib/pages/splash_page.dart')
-              .contains('ProfilePhoto.needsPhoto'),
-          isTrue);
-      expect(
-          _src('lib/pages/auth_gate.dart').contains('ProfilePhoto.needsPhoto'),
-          isTrue);
+        _src('lib/pages/require_profile_completion_page.dart'),
+        contains('profile_photo_required'),
+      );
       for (final code in ['pt-BR', 'en', 'es', 'fr']) {
         expect(_load(code)['profile_photo_required'], isNotNull, reason: code);
       }

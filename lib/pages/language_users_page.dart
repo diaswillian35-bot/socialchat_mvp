@@ -16,6 +16,7 @@ import '../services/presence_rtdb_config.dart';
 import '../widget/online_dot.dart';
 import '../widgets/blocked_uids_builder.dart';
 import '../widgets/international_premium_dialog.dart';
+import '../services/profile_action_gate.dart';
 
 
 class LanguageUsersPage extends StatelessWidget {
@@ -41,6 +42,13 @@ class LanguageUsersPage extends StatelessWidget {
     required String otherUid,
     required String otherName,
   }) async {
+    if (!await ProfileActionGate.ensure(
+      context,
+      kind: ProfileActionKind.dm,
+    )) {
+      return;
+    }
+    if (!context.mounted) return;
     if (!await BlockService.allowOpenPeer(otherUid)) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

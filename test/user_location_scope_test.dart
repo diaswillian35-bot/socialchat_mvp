@@ -22,6 +22,12 @@ void main() {
       if (stateName != null) 'stateName': stateName,
       if (stateCode != null) 'stateCode': stateCode,
       'homeCountryCode': homeCountryCode,
+      'ageVerificationStatus': 'verified',
+      'profileComplete': true,
+      'photoUrl': 'https://example.com/p.jpg',
+      'about': 'Olá, eu moro aqui.',
+      'interests': ['music'],
+      'name': 'Teste',
       if (useCityLatKeys) ...{
         'cityLat': lat,
         'cityLng': lng,
@@ -550,6 +556,58 @@ void main() {
 
     test('pubspec is 1.0.4+39', () {
       expect(source('pubspec.yaml'), contains('version: 1.0.4+39'));
+    });
+  });
+
+  group('cadastro curto: descoberta exige perfil completo', () {
+    test('isDiscoverableProfile recusa perfil só com cidade', () {
+      final onlyCity = {
+        'cityName': 'Curitiba',
+        'homeCountryCode': 'br',
+        'cityLat': curitibaLat,
+        'cityLng': curitibaLng,
+        'ageVerificationStatus': 'verified',
+        'profileComplete': false,
+      };
+      expect(UserLocationScope.hasCompleteProfileLocation(onlyCity), isTrue);
+      expect(UserLocationScope.isDiscoverableProfile(onlyCity), isFalse);
+    });
+
+    test('isDiscoverableProfile recusa sem idade ou com foto em falta', () {
+      final noAge = user(
+        cityName: 'Curitiba',
+        homeCountryCode: 'br',
+        lat: curitibaLat,
+        lng: curitibaLng,
+      )..['ageVerificationStatus'] = 'pending';
+      expect(UserLocationScope.isDiscoverableProfile(noAge), isFalse);
+
+      final noPhoto = user(
+        cityName: 'Curitiba',
+        homeCountryCode: 'br',
+        lat: curitibaLat,
+        lng: curitibaLng,
+      )..remove('photoUrl');
+      expect(UserLocationScope.isDiscoverableProfile(noPhoto), isFalse);
+    });
+
+    test('visitante incompleto ainda vê quem completou na mesma cidade', () {
+      final viewer = {
+        'cityName': 'Curitiba',
+        'homeCountryCode': 'br',
+        'cityLat': curitibaLat,
+        'cityLng': curitibaLng,
+      };
+      final other = user(
+        cityName: 'Curitiba',
+        homeCountryCode: 'br',
+        lat: curitibaLat,
+        lng: curitibaLng,
+      );
+      expect(UserLocationScope.hasCompleteProfileLocation(viewer), isTrue);
+      expect(UserLocationScope.isDiscoverableProfile(viewer), isFalse);
+      expect(UserLocationScope.sameCityFromUserData(viewer, other), isTrue);
+      expect(UserLocationScope.sameCityFromUserData(other, viewer), isFalse);
     });
   });
 }

@@ -2124,5 +2124,15 @@
   "profile_complete_body_interest": "To keep using Remdy, add at least one interest.",
   "profile_complete_body_photo_bio": "To keep using Remdy, add a profile photo and a bio.",
   "profile_complete_body_photo_interest": "To keep using Remdy, add a profile photo and at least one interest.",
-  "profile_complete_body_bio_interest": "To keep using Remdy, add a bio and at least one interest."
+  "profile_complete_body_bio_interest": "To keep using Remdy, add a bio and at least one interest.",
+  "signup_city_title": "Choose your city",
+  "signup_city_body": "This helps us show people, groups and events in your city.",
+  "signup_country_not_open": "Remdy is currently open only in Brazil and Canada. You can still choose your home country.",
+  "profile_needed_for_dm_title": "Complete your profile to chat",
+  "profile_needed_for_dm_body": "To send a private message, add a photo, a bio and at least one interest.",
+  "profile_needed_for_group_send_title": "Complete your profile to take part",
+  "profile_needed_for_group_send_body": "To send messages in a group or room, complete your profile with a photo, a bio and interests.",
+  "profile_needed_for_event_create_title": "Complete your profile to create an event",
+  "profile_needed_for_event_create_body": "To create an event, complete your profile with a photo, a bio and interests.",
+  "have_invite": "I have an invite"
 }

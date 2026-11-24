@@ -55,6 +55,7 @@ import '../services/message_link_utils.dart';
 import '../services/link_preview_service.dart';
 import '../widget/online_dot.dart';
 import '../widget/recording_button.dart';
+import '../services/profile_action_gate.dart';
 
 class ChatPage extends StatefulWidget {
   final String conversationId;
@@ -1312,6 +1313,10 @@ class _ChatPageState extends State<ChatPage>
   }
 
   Future<bool> _ensureCanSendMessage({required bool showReplyModal}) async {
+    if (!await ProfileActionGate.ensure(context, kind: ProfileActionKind.dm)) {
+      return false;
+    }
+    if (!mounted) return false;
     final mySnap = await myUserDoc.get();
     final otherSnap = await otherUserDoc.get();
     final senderData = mySnap.data() ?? {};

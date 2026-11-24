@@ -173,4 +173,11 @@ void main() {
     expect(q.offer(second), isTrue);
     expect(q.pending?.dedupeKey, 'm:msg-2');
   });
+
+  test('signup_reminder abre o Completar perfil por cima da Home', () {
+    final target = PushOpenParser.parse({'type': 'signup_reminder'});
+    expect(target.kind, PushOpenKind.signupReminder);
+    expect(target.isValid, isTrue);
+    expect(target.shellIndex, 0);
+  });
 }

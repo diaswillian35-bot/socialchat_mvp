@@ -72,12 +72,12 @@ test("fuso: salvo > país > idioma > Toronto; janela 10h–20h", () => {
 test("texto nos 5 idiomas (pt-PT próprio) e fallback", () => {
   assert.deepStrictEqual(
     [L.reminderText({ appLanguageCode: "pt-BR" }).title, L.reminderText({ appLanguageCode: "pt-BR" }).body],
-    ["Falta pouco!", "Termine seu perfil para começar a conhecer pessoas no Remdy."]);
+    ["Falta pouco!", "Complete seu perfil (foto, bio e interesses) para conversar no privado e aparecer para outras pessoas."]);
   assert.deepStrictEqual(
     [L.reminderText({ appLanguageCode: "pt_PT" }).title, L.reminderText({ appLanguageCode: "pt_PT" }).body],
-    ["Está quase!", "Conclua o seu perfil para começar a conhecer pessoas no Remdy."]);
+    ["Está quase!", "Conclua o seu perfil (foto, bio e interesses) para conversar no privado e aparecer às outras pessoas."]);
   assert.strictEqual(L.reminderText({ appLanguageCode: "en" }).title, "Almost there!");
-  assert.strictEqual(L.reminderText({ appLanguageCode: "es" }).body, "Completa tu perfil para empezar a conocer gente en Remdy.");
+  assert.strictEqual(L.reminderText({ appLanguageCode: "es" }).body, "Completa tu perfil (foto, bio e intereses) para chatear en privado y aparecer ante otras personas.");
   assert.strictEqual(L.reminderText({ appLanguageCode: "fr" }).title, "Vous y êtes presque !");
   assert.strictEqual(L.reminderText({}).title, "Falta pouco!");
   assert.strictEqual(L.reminderText({ appLanguageCode: "de" }).title, "Almost there!");

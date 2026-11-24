@@ -36,6 +36,7 @@ import '../widgets/group_invite_share_button.dart';
 import '../widgets/group_pending_request_row.dart';
 import '../widgets/international_premium_dialog.dart';
 import 'chat_page.dart';
+import '../services/profile_action_gate.dart';
 import '../features/audio_rooms/audio_room_service.dart';
 import '../features/audio_rooms/audio_room_switch_row.dart';
 import '../services/admin_access.dart';
@@ -983,6 +984,10 @@ class _GroupInfoPageState extends State<GroupInfoPage>
     final t = AppTexts.current;
     final myUid = _uid;
     if (myUid == null) return;
+    if (!await ProfileActionGate.ensure(context, kind: ProfileActionKind.dm)) {
+      return;
+    }
+    if (!mounted) return;
 
     final otherUid = (m['uid'] ?? '').toString().trim();
     final otherName = (m['name'] ?? t.get('user')).toString().trim();

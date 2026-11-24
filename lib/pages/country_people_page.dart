@@ -31,6 +31,7 @@ import '../widgets/blocked_uids_builder.dart';
 import '../widgets/international_premium_dialog.dart';
 import 'chat_page.dart';
 import 'public_profile_page.dart';
+import '../services/profile_action_gate.dart';
 
 /// Tela aberta pela bandeira: busca + organização estado/cidade.
 class CountryPeoplePage extends StatefulWidget {
@@ -268,6 +269,10 @@ class _CountryPeoplePageState extends State<CountryPeoplePage>
 
   Future<void> _openChat(
       Map<String, dynamic> otherData, String otherUid) async {
+    if (!await ProfileActionGate.ensure(context, kind: ProfileActionKind.dm)) {
+      return;
+    }
+    if (!mounted) return;
     if (!await BlockService.allowOpenPeer(otherUid)) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

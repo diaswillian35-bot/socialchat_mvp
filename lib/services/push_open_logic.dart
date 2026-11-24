@@ -40,7 +40,8 @@ enum PushOpenKind {
   event,
   place,
   profile,
-  myPlaces
+  myPlaces,
+  signupReminder
 }
 
 enum PushOpenSource { foregroundLocal, background, coldStart }
@@ -148,6 +149,9 @@ class PushOpenParser {
     } else if (type == 'interest_match') {
       if (!isSafeId(otherUid)) return PushOpenTarget.none;
       kind = PushOpenKind.profile;
+      shellIndex = 0;
+    } else if (type == 'signup_reminder') {
+      kind = PushOpenKind.signupReminder;
       shellIndex = 0;
     } else {
       return PushOpenTarget.none;

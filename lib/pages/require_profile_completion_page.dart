@@ -9,6 +9,7 @@ import '../services/profile_photo.dart';
 import '../services/user_interests.dart';
 import '../widgets/interest_chips.dart';
 import '../widgets/keyboard_dismiss.dart';
+import '../widgets/remdy_keyboard_caps.dart';
 import '../widgets/profile_photo_picker.dart';
 import 'delete_account_page.dart';
 import 'splash_page.dart';
@@ -24,6 +25,9 @@ class RequireProfileCompletionPage extends StatefulWidget {
     this.onSave,
     this.onLogout,
     this.pickPhoto,
+    this.allowPop = false,
+    this.titleKey,
+    this.bodyKey,
   });
 
   /// Nos testes, evita Firestore: dados iniciais e callbacks.
@@ -33,6 +37,13 @@ class RequireProfileCompletionPage extends StatefulWidget {
   final Future<void> Function(String uid, Map<String, dynamic> payload)? onSave;
   final Future<void> Function()? onLogout;
   final Future<String?> Function(String uid)? pickPhoto;
+
+  /// True no Completar perfil por cima do app (PV, envio, evento): dá para voltar.
+  final bool allowPop;
+
+  /// Título/corpo específicos da ação; se nulos, usa o texto de reparo.
+  final String? titleKey;
+  final String? bodyKey;
 
   @override
   State<RequireProfileCompletionPage> createState() =>
@@ -46,6 +57,7 @@ class _RequireProfileCompletionPageState
   static const Color _border = Color(0xFFE5E7EB);
 
   final _aboutC = TextEditingController();
+  final _nameC = TextEditingController();
   bool _loading = true;
   bool _saving = false;
   bool _picking = false;
@@ -55,6 +67,7 @@ class _RequireProfileCompletionPageState
   bool _needPhoto = false;
   bool _needBio = false;
   bool _needInterest = false;
+  bool _needName = false;
   String _uid = '';
 
   @override
@@ -66,6 +79,7 @@ class _RequireProfileCompletionPageState
   @override
   void dispose() {
     _aboutC.dispose();
+    _nameC.dispose();
     super.dispose();
   }
 
@@ -78,8 +92,10 @@ class _RequireProfileCompletionPageState
     } else if (uid.isEmpty) {
       data = const {};
     } else {
-      final snap =
-          await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      final snap = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .get();
       data = snap.data() ?? {};
     }
 
@@ -89,7 +105,8 @@ class _RequireProfileCompletionPageState
       // Em testes com initialData não tocamos no Firebase Auth.
       if (provider.isEmpty && widget.initialData == null) {
         provider = ProfilePhoto.providerPhotoUrl(
-            FirebaseAuth.instance.currentUser);
+          FirebaseAuth.instance.currentUser,
+        );
       }
       if (provider.startsWith('http')) photo = provider;
     }
@@ -100,8 +117,10 @@ class _RequireProfileCompletionPageState
       _needPhoto = ProfileCompletion.missingPhoto(data);
       _needBio = ProfileCompletion.missingBio(data);
       _needInterest = ProfileCompletion.missingInterest(data);
+      _needName = widget.allowPop && !ProfileCompletion.hasName(data);
       _photoUrl = photo;
       _aboutC.text = ProfileAbout.clamp((data['about'] ?? '').toString());
+      _nameC.text = (data['name'] ?? '').toString();
       _interests = UserInterests.fromUserData(data);
       _loading = false;
     });
@@ -116,9 +135,9 @@ class _RequireProfileCompletionPageState
   }
 
   void _openDeleteAccount() {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const DeleteAccountPage()),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const DeleteAccountPage()));
   }
 
   Future<void> _pickPhoto() async {
@@ -156,6 +175,10 @@ class _RequireProfileCompletionPageState
       setState(() => _err = t.get('profile_interest_required'));
       return;
     }
+    if (_needName && _nameC.text.trim().isEmpty) {
+      setState(() => _err = t.get('name'));
+      return;
+    }
 
     setState(() {
       _saving = true;
@@ -169,6 +192,8 @@ class _RequireProfileCompletionPageState
       about: _aboutC.text,
       needInterest: _needInterest,
       interests: _interests,
+      needName: _needName,
+      name: _nameC.text,
     );
 
     try {
@@ -182,7 +207,14 @@ class _RequireProfileCompletionPageState
         await ProfileCompletion.persistRepair(_uid, payload);
       }
       if (!mounted) return;
-      if (widget.onSave != null) return;
+      if (widget.onSave != null) {
+        if (widget.allowPop) Navigator.of(context).pop(true);
+        return;
+      }
+      if (widget.allowPop) {
+        Navigator.of(context).pop(true);
+        return;
+      }
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const SplashPage()),
         (_) => false,
@@ -198,36 +230,39 @@ class _RequireProfileCompletionPageState
   @override
   Widget build(BuildContext context) {
     final t = AppTexts.current;
+    final title = t.get(widget.titleKey ?? 'profile_complete_title');
     final appBar = AppBar(
       backgroundColor: Colors.white,
       foregroundColor: _text,
       elevation: 0,
       scrolledUnderElevation: 0,
       surfaceTintColor: Colors.transparent,
-      automaticallyImplyLeading: false,
+      automaticallyImplyLeading: widget.allowPop,
       title: Text(
-        t.get('profile_complete_title'),
+        title,
         style: const TextStyle(color: _text, fontWeight: FontWeight.w900),
       ),
-      actions: [
-        IconButton(
-          key: const Key('require_profile_logout'),
-          tooltip: t.get('logout'),
-          icon: const Icon(Icons.logout),
-          onPressed: _logout,
-        ),
-        IconButton(
-          key: const Key('require_profile_delete'),
-          tooltip: t.get('delete_my_account'),
-          icon: const Icon(Icons.delete_forever_outlined),
-          onPressed: _openDeleteAccount,
-        ),
-      ],
+      actions: widget.allowPop
+          ? const <Widget>[]
+          : [
+              IconButton(
+                key: const Key('require_profile_logout'),
+                tooltip: t.get('logout'),
+                icon: const Icon(Icons.logout),
+                onPressed: _logout,
+              ),
+              IconButton(
+                key: const Key('require_profile_delete'),
+                tooltip: t.get('delete_my_account'),
+                icon: const Icon(Icons.delete_forever_outlined),
+                onPressed: _openDeleteAccount,
+              ),
+            ],
     );
 
     if (_loading) {
       return PopScope(
-        canPop: false,
+        canPop: widget.allowPop,
         child: Scaffold(
           backgroundColor: _bg,
           appBar: appBar,
@@ -237,7 +272,7 @@ class _RequireProfileCompletionPageState
     }
 
     return PopScope(
-      canPop: false,
+      canPop: widget.allowPop,
       child: Scaffold(
         resizeToAvoidBottomInset: true,
         backgroundColor: _bg,
@@ -248,11 +283,14 @@ class _RequireProfileCompletionPageState
             padding: const EdgeInsets.all(16),
             children: [
               Text(
-                t.get(ProfileCompletion.bodyKey(
-                  needPhoto: _needPhoto,
-                  needBio: _needBio,
-                  needInterest: _needInterest,
-                )),
+                t.get(
+                  widget.bodyKey ??
+                      ProfileCompletion.bodyKey(
+                        needPhoto: _needPhoto,
+                        needBio: _needBio,
+                        needInterest: _needInterest,
+                      ),
+                ),
                 style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
@@ -278,12 +316,44 @@ class _RequireProfileCompletionPageState
                 ),
                 const SizedBox(height: 12),
               ],
+              if (_needName) ...[
+                Text(
+                  t.get('name'),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFF111827),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextFormField(
+                  key: const Key('require_profile_name'),
+                  controller: _nameC,
+                  textCapitalization: RemdyKeyboardCaps.words,
+                  enabled: !_saving,
+                  decoration: InputDecoration(
+                    hintText: t.get('name'),
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: _border),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: _border),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
               if (_needPhoto) ...[
                 ProfilePhotoPicker(
                   photoUrl: _photoUrl,
                   onPick: _saving || _picking ? null : _pickPhoto,
                   busy: _picking,
-                  showError: _err == t.get('profile_photo_required') &&
+                  showError:
+                      _err == t.get('profile_photo_required') &&
                       _photoUrl.isEmpty,
                 ),
                 const SizedBox(height: 16),
@@ -326,9 +396,9 @@ class _RequireProfileCompletionPageState
                   onChanged: _saving
                       ? (_) {}
                       : (next) => setState(() {
-                            _interests = next;
-                            _err = null;
-                          }),
+                          _interests = next;
+                          _err = null;
+                        }),
                 ),
                 const SizedBox(height: 16),
               ],

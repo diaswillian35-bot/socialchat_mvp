@@ -244,4 +244,70 @@ class CitySearchDialog {
       },
     );
   }
+
+  /// Autocomplete + details: devolve o centro da cidade no Places, nunca GPS.
+  static Future<CitySearchResult?> resolveNamedCity({
+    required String countryCode,
+    required String cityName,
+    String? googleApiKey,
+  }) async {
+    final key = (googleApiKey ?? _defaultGoogleKey).trim();
+    final country = countryCode.trim();
+    final q = cityName.trim();
+    if (key.isEmpty || country.isEmpty || q.length < 2) return null;
+
+    final url = Uri.parse(
+      'https://maps.googleapis.com/maps/api/place/autocomplete/json'
+      '?input=${Uri.encodeComponent(q)}'
+      '&components=country:${country.toUpperCase()}'
+      '&types=(cities)'
+      '&language=pt-BR'
+      '&key=$key',
+    );
+    final res = await http.get(url);
+    if (res.statusCode != 200) return null;
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final predictions = (data['predictions'] as List<dynamic>? ?? []);
+    if (predictions.isEmpty) return null;
+
+    var best = predictions.first as Map<String, dynamic>;
+    final qLower = q.toLowerCase();
+    for (final raw in predictions) {
+      final p = raw as Map<String, dynamic>;
+      final description = (p['description'] ?? '').toString();
+      final city = description.split(',').first.trim();
+      if (city.toLowerCase() == qLower) {
+        best = p;
+        break;
+      }
+    }
+    final description = (best['description'] ?? '').toString();
+    final placeId = (best['place_id'] ?? '').toString();
+    if (placeId.isEmpty) return null;
+    final parts = description.split(',').map((e) => e.trim()).toList();
+    final resolvedCity = parts.isNotEmpty ? parts[0] : q;
+    final stateName = parts.length >= 2 ? parts[1] : '';
+
+    final detailsUrl = Uri.parse(
+      'https://maps.googleapis.com/maps/api/place/details/json'
+      '?place_id=${Uri.encodeComponent(placeId)}'
+      '&fields=geometry'
+      '&key=$key',
+    );
+    final detailsRes = await http.get(detailsUrl);
+    if (detailsRes.statusCode != 200) return null;
+    final details = jsonDecode(detailsRes.body) as Map<String, dynamic>;
+    final location = details['result']?['geometry']?['location'];
+    final lat = (location?['lat'] as num?)?.toDouble();
+    final lng = (location?['lng'] as num?)?.toDouble();
+    if (lat == null || lng == null) return null;
+    return CitySearchResult(
+      cityName: resolvedCity,
+      stateName: stateName,
+      displayLocation: description,
+      placeId: placeId,
+      lat: lat,
+      lng: lng,
+    );
+  }
 }

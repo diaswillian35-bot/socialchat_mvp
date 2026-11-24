@@ -14,6 +14,7 @@ import '../services/user_location_scope.dart';
 import '../widgets/blocked_uids_builder.dart';
 import '../widgets/international_premium_dialog.dart';
 import 'chat_page.dart';
+import '../services/profile_action_gate.dart';
 
 /// Lista regional (“Ver todos”): mesmo país + distância Haversine ≤ 110 km.
 /// Estado/província é só visual. Sem fallback estadual/nacional.
@@ -59,6 +60,13 @@ class NearbyUsersPage extends StatelessWidget {
     if (!_openingUids.add(target)) return;
 
     try {
+      if (!await ProfileActionGate.ensure(
+        context,
+        kind: ProfileActionKind.dm,
+      )) {
+        return;
+      }
+      if (!context.mounted) return;
       if (!await BlockService.allowOpenPeer(target)) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(

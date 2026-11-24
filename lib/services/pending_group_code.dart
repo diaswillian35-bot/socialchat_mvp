@@ -24,7 +24,7 @@ class AndroidReferrerRead {
 /// O código entra por referrer (Android), área de transferência (iOS),
 /// deep link ou pelo campo "Tenho um código de convite". Só sai quando a
 /// prévia do grupo continua na tela depois do primeiro frame — login, e-mail,
-/// 18+ e foto não apagam a chave.
+/// 18+ e cidade não apagam a chave.
 class PendingGroupCodeLogic {
   PendingGroupCodeLogic._();
 
@@ -135,7 +135,7 @@ class PendingGroupCodeLogic {
   }
 
   /// Mesmo portão da Home: sem sessão, com e-mail pendente, sem 18+ ou
-  /// com foto obrigatória em falta, o código continua guardado.
+  /// sem cidade, o código continua guardado. Foto/bio não bloqueiam mais.
   static bool mayOpenPendingGroup({
     required bool hasUser,
     required bool needsEmailVerification,

@@ -5313,6 +5313,8 @@ exports.createEvent = socialOnCall({ region: "us-central1" }, async (request) =>
       if (userData.isBanned === true || isAccountDisabledData(userData)) {
         throw httpsError("permission-denied", "Account is banned.");
       }
+      const { assertProfileCompleteData } = require("./profile_complete_guard");
+      assertProfileCompleteData(userData, { httpsError });
 
       const eventRef = db.collection("events").doc();
       const payload = {

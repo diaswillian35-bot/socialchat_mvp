@@ -18,6 +18,7 @@ import '../services/share_in_service.dart';
 import '../widgets/remdy_keyboard_caps.dart';
 import 'chat_page.dart';
 import 'group_chat_page.dart';
+import '../services/profile_action_gate.dart';
 
 class ShareInPage extends StatefulWidget {
   const ShareInPage({super.key, required this.payload});
@@ -113,12 +114,13 @@ class _ShareInPageState extends State<ShareInPage>
       String name = '';
       try {
         final pub = await db.collection('publicUsers').doc(otherUid).get();
-        name = (pub.data()?['displayName'] ??
-                pub.data()?['name'] ??
-                pub.data()?['username'] ??
-                '')
-            .toString()
-            .trim();
+        name =
+            (pub.data()?['displayName'] ??
+                    pub.data()?['name'] ??
+                    pub.data()?['username'] ??
+                    '')
+                .toString()
+                .trim();
       } catch (_) {}
       if (name.isEmpty) name = AppTexts.current.get('user');
 
@@ -166,16 +168,23 @@ class _ShareInPageState extends State<ShareInPage>
       if (GroupDiscoveryLogic.isDeletedOrInactive(data)) continue;
       if (!GroupDiscoveryLogic.isParticipating(data: data, uid: uid)) continue;
 
-      final banned =
-          await GroupBanService.isUserBanned(groupId: doc.id, uid: uid);
+      final banned = await GroupBanService.isUserBanned(
+        groupId: doc.id,
+        uid: uid,
+      );
       final myCountry = InternationalChatService.readHomeCountryCode(myData);
-      final groupCountry =
-          (data['countryCode'] ?? data['country'] ?? '').toString().trim().toLowerCase();
-      final isWorld = myCountry.isNotEmpty &&
+      final groupCountry = (data['countryCode'] ?? data['country'] ?? '')
+          .toString()
+          .trim()
+          .toLowerCase();
+      final isWorld =
+          myCountry.isNotEmpty &&
           groupCountry.isNotEmpty &&
           myCountry != groupCountry;
       final canSend = !banned && !(isWorld && !isPremium);
-      final title = (data['name'] ?? data['title'] ?? 'Grupo').toString().trim();
+      final title = (data['name'] ?? data['title'] ?? 'Grupo')
+          .toString()
+          .trim();
 
       groups.add(
         ShareInDestination(
@@ -246,6 +255,14 @@ class _ShareInPageState extends State<ShareInPage>
       return;
     }
 
+    final kind = dest.kind == ShareInDestinationKind.conversation
+        ? ProfileActionKind.dm
+        : ProfileActionKind.groupSend;
+    if (!await ProfileActionGate.ensure(context, kind: kind)) {
+      return;
+    }
+    if (!mounted) return;
+
     setState(() => _sending = true);
     final result = await _sender.send(
       OutgoingTextSendRequest(
@@ -271,9 +288,7 @@ class _ShareInPageState extends State<ShareInPage>
     }
 
     _retryMessageId = result.messageId;
-    await ShareInService.markSent(
-      widget.payload.copyWithText(text),
-    );
+    await ShareInService.markSent(widget.payload.copyWithText(text));
 
     if (!mounted) return;
     _snack(t.get('share_in_sent'));
@@ -285,14 +300,11 @@ class _ShareInPageState extends State<ShareInPage>
             otherUid: dest.otherUid,
             otherName: dest.title,
           )
-        : GroupChatPage(
-            groupId: dest.id,
-            groupName: dest.title,
-          );
+        : GroupChatPage(groupId: dest.id, groupName: dest.title);
 
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => page),
-    );
+    Navigator.of(
+      context,
+    ).pushReplacement(MaterialPageRoute(builder: (_) => page));
   }
 
   void _snack(String msg) {
@@ -388,11 +400,11 @@ class _ShareInPageState extends State<ShareInPage>
                           onTap: _sending
                               ? null
                               : () => SafeExternalLink.open(
-                                    context,
-                                    url: link.normalizedHttpsUrl,
-                                    isRemdyInternal: link.isRemdyInternal,
-                                    displayHost: link.displayHost,
-                                  ),
+                                  context,
+                                  url: link.normalizedHttpsUrl,
+                                  isRemdyInternal: link.isRemdyInternal,
+                                  displayHost: link.displayHost,
+                                ),
                           child: Padding(
                             padding: const EdgeInsets.all(14),
                             child: Row(
@@ -519,9 +531,7 @@ class _ShareInPageState extends State<ShareInPage>
                                     ? t.get('share_in_sending')
                                     : t.get('share_in_send'),
                                 style: TextStyle(
-                                  color: _sending
-                                      ? muted
-                                      : scheme.onPrimary,
+                                  color: _sending ? muted : scheme.onPrimary,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -589,9 +599,11 @@ class _ShareInPageState extends State<ShareInPage>
             subtitle: d.canSend
                 ? null
                 : Text(
-                    t.get(d.disabledReasonKey.isEmpty
-                        ? 'share_in_no_permission'
-                        : d.disabledReasonKey),
+                    t.get(
+                      d.disabledReasonKey.isEmpty
+                          ? 'share_in_no_permission'
+                          : d.disabledReasonKey,
+                    ),
                     style: TextStyle(color: muted, fontSize: 12),
                   ),
             onTap: (!d.canSend || _sending)

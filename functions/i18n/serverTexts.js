@@ -463,11 +463,11 @@ const TEXTS = Object.freeze({
     "fr": "Vous y êtes presque !",
   }),
   "push_signup_reminder_body": Object.freeze({
-    "pt-BR": "Termine seu perfil para começar a conhecer pessoas no Remdy.",
-    "pt-PT": "Conclua o seu perfil para começar a conhecer pessoas no Remdy.",
-    "en": "Finish your profile to start meeting people on Remdy.",
-    "es": "Completa tu perfil para empezar a conocer gente en Remdy.",
-    "fr": "Terminez votre profil pour commencer à rencontrer des gens sur Remdy.",
+    "pt-BR": "Complete seu perfil (foto, bio e interesses) para conversar no privado e aparecer para outras pessoas.",
+    "pt-PT": "Conclua o seu perfil (foto, bio e interesses) para conversar no privado e aparecer às outras pessoas.",
+    "en": "Complete your profile (photo, bio and interests) to chat privately and appear to other people.",
+    "es": "Completa tu perfil (foto, bio e intereses) para chatear en privado y aparecer ante otras personas.",
+    "fr": "Complétez votre profil (photo, bio et centres d’intérêt) pour discuter en privé et apparaître auprès des autres.",
   }),
 });
 

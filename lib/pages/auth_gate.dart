@@ -26,8 +26,7 @@ import '../services/block_visibility.dart';
 import '../services/google_sign_in_service.dart';
 import '../services/welcome_choice.dart';
 import 'welcome_choice_page.dart';
-import 'edit_profile_page.dart';
-import 'require_profile_completion_page.dart';
+import 'signup_city_page.dart';
 import '../services/profile_completion.dart';
 import '../features/locais/logic/pending_my_places.dart';
 import '../features/locais/ui/place_submissions_page.dart';
@@ -55,8 +54,10 @@ class _AuthGateState extends State<AuthGate> {
       return _userDocFuture!;
     }
     _cachedUid = uid;
-    _userDocFuture =
-        FirebaseFirestore.instance.collection('users').doc(uid).get();
+    _userDocFuture = FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .get();
     return _userDocFuture!;
   }
 
@@ -121,7 +122,7 @@ class _AuthGateState extends State<AuthGate> {
     }
   }
 
-  /// Reabre só a prévia do grupo depois do cadastro inteiro (e-mail, 18+, foto).
+  /// Reabre só a prévia do grupo depois do cadastro curto (e-mail, 18+, cidade).
   /// Não apaga `pending_group_code` aqui: login e verificação trocam a pilha
   /// com pushAndRemoveUntil. A prévia solta a chave quando continua na tela.
   /// Nunca chama join automaticamente — o pedido só nasce no toque em
@@ -161,7 +162,8 @@ class _AuthGateState extends State<AuthGate> {
         hasUser: true,
         needsEmailVerification: authRequiresEmailVerification(user),
         ageVerified: AgeVerification.isVerified(data),
-        needsProfilePhoto: ProfileAccessGate.next(
+        needsProfilePhoto:
+            ProfileAccessGate.next(
               ageVerified: AgeVerification.isVerified(data),
               data: data,
             ) !=
@@ -229,11 +231,8 @@ class _AuthGateState extends State<AuthGate> {
             if (step == ProfileAccessStep.age) {
               return const AgeVerificationPage();
             }
-            if (step == ProfileAccessStep.initialCompletion) {
-              return const EditProfilePage(blocking: true);
-            }
-            if (step == ProfileAccessStep.repairCompletion) {
-              return const RequireProfileCompletionPage();
+            if (step == ProfileAccessStep.citySetup) {
+              return const SignupCityPage();
             }
             BlockVisibility.attach(user.uid);
             WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -249,16 +248,16 @@ class _AuthGateState extends State<AuthGate> {
               ShareExtensionIncomingService.consumePendingJobs();
               PushService.flushPendingOpen();
               _applyPendingMyPlaces();
-              // Boas-vindas (1x): pop-up sobre a Home, depois do gate da
-              // foto de perfil e do perfil completo.
+              // Boas-vindas (1x): só depois do perfil completo (foto/bio).
+              // Quem entra só com a cidade ainda não vê o pop-up.
               if (WelcomeChoice.needsChoice(userSnap.data?.data()) &&
                   _welcomeDone.add(user.uid)) {
                 final ctx = PushService.navKey.currentContext;
                 if (ctx != null) {
                   WelcomeChoiceDialog.show(
                     ctx,
-                    onChoose: (blockDms) => WelcomeChoice.complete(user.uid,
-                        blockDms: blockDms),
+                    onChoose: (blockDms) =>
+                        WelcomeChoice.complete(user.uid, blockDms: blockDms),
                   );
                 }
               }

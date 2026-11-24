@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'profile_about.dart';
+import 'profile_completed_at_policy.dart';
 import 'profile_photo.dart';
 import 'user_interests.dart';
 
@@ -44,6 +45,31 @@ class ProfileCompletion {
     return home.isEmpty || data['countryLocked'] != true;
   }
 
+  static bool hasName(Map<String, dynamic>? data) {
+    if (data == null) return false;
+    return (data['name'] ?? '').toString().trim().isNotEmpty;
+  }
+
+  static num? _asNum(dynamic raw) {
+    if (raw == null) return null;
+    if (raw is num) return raw;
+    return num.tryParse(raw.toString().trim());
+  }
+
+  /// Sem país travado, cidade ou lat/lng canônicos válidos.
+  /// Espelha a regra de [UserLocationScope.hasCompleteProfileLocation].
+  static bool needsCitySetup(Map<String, dynamic>? data) {
+    if (needsCountrySetup(data)) return true;
+    final city = (data!['cityName'] ?? '').toString().trim();
+    if (city.isEmpty) return true;
+    final lat = _asNum(data['cityLat'] ?? data['lat']);
+    final lng = _asNum(data['cityLng'] ?? data['lng']);
+    if (lat == null || lng == null) return true;
+    if (lat == 0 && lng == 0) return true;
+    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return true;
+    return false;
+  }
+
   static bool missingPhoto(Map<String, dynamic>? data) => !hasPhoto(data);
   static bool missingBio(Map<String, dynamic>? data) => !hasBio(data);
   static bool missingInterest(Map<String, dynamic>? data) => !hasInterest(data);
@@ -69,10 +95,10 @@ class ProfileCompletion {
   }
 
   static String bodyKeyFromData(Map<String, dynamic>? data) => bodyKey(
-        needPhoto: missingPhoto(data),
-        needBio: missingBio(data),
-        needInterest: missingInterest(data),
-      );
+    needPhoto: missingPhoto(data),
+    needBio: missingBio(data),
+    needInterest: missingInterest(data),
+  );
 
   /// Null se o salvamento pode seguir; senão a chave l10n do erro.
   static String? validateForSave({
@@ -96,6 +122,8 @@ class ProfileCompletion {
     String about = '',
     required bool needInterest,
     List<String> interests = const [],
+    bool needName = false,
+    String name = '',
   }) {
     final out = <String, dynamic>{'profileComplete': true};
     if (needPhoto) {
@@ -109,6 +137,9 @@ class ProfileCompletion {
     if (needInterest) {
       out['interests'] = UserInterests.sanitize(interests);
     }
+    if (needName) {
+      out['name'] = name.trim();
+    }
     return out;
   }
 
@@ -120,11 +151,13 @@ class ProfileCompletion {
     'photoUrl',
     'profilePhotoUrl',
     'profileComplete',
+    'name',
     'updatedAt',
   ];
 
   static Map<String, dynamic> publicMirrorFromRepair(
-      Map<String, dynamic> payload) {
+    Map<String, dynamic> payload,
+  ) {
     return {
       for (final k in publicMirrorKeys)
         if (payload.containsKey(k)) k: payload[k],
@@ -140,13 +173,15 @@ class ProfileCompletion {
     final fs = db ?? FirebaseFirestore.instance;
     final data = Map<String, dynamic>.from(payload);
     data['updatedAt'] = FieldValue.serverTimestamp();
+    final existing = (await fs.collection('users').doc(uid).get()).data() ?? {};
+    ProfileCompletedAtPolicy.applyFirstCompletionTimestamp(
+      payload: data,
+      existingUserData: existing,
+      serverTimestamp: data['updatedAt'] as FieldValue,
+    );
     final public = publicMirrorFromRepair(data);
     final batch = fs.batch();
-    batch.set(
-      fs.collection('users').doc(uid),
-      data,
-      SetOptions(merge: true),
-    );
+    batch.set(fs.collection('users').doc(uid), data, SetOptions(merge: true));
     batch.set(
       fs.collection('publicUsers').doc(uid),
       public,
@@ -157,7 +192,16 @@ class ProfileCompletion {
 }
 
 /// Próxima tela depois da idade (AuthGate / Splash).
-enum ProfileAccessStep { age, initialCompletion, repairCompletion, ready }
+/// `initialCompletion` e `repairCompletion` ficam só por compatibilidade
+/// com testes antigos; o gate novo não os devolve: foto/bio/interesses
+/// não bloqueiam a entrada (vão no Completar perfil por ação).
+enum ProfileAccessStep {
+  age,
+  citySetup,
+  initialCompletion,
+  repairCompletion,
+  ready,
+}
 
 class ProfileAccessGate {
   ProfileAccessGate._();
@@ -167,12 +211,8 @@ class ProfileAccessGate {
     Map<String, dynamic>? data,
   }) {
     if (!ageVerified) return ProfileAccessStep.age;
-    if (ProfileCompletion.needsCountrySetup(data) ||
-        ProfileCompletion.needsInitialCompletion(data)) {
-      return ProfileAccessStep.initialCompletion;
-    }
-    if (ProfileCompletion.needsRepair(data)) {
-      return ProfileAccessStep.repairCompletion;
+    if (ProfileCompletion.needsCitySetup(data)) {
+      return ProfileAccessStep.citySetup;
     }
     return ProfileAccessStep.ready;
   }

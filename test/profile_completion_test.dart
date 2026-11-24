@@ -17,6 +17,9 @@ Map<String, dynamic> complete({
       if (country) ...{
         'homeCountryCode': 'br',
         'countryLocked': true,
+        'cityName': 'Curitiba',
+        'cityLat': -25.4284,
+        'cityLng': -49.2733,
       },
       if (language) 'languages': 'Português',
     };
@@ -175,57 +178,63 @@ void main() {
       );
     });
 
-    test('cadastro novo (e-mail/Google/Facebook) sem perfil completo', () {
-      for (final data in [
-        null,
-        complete(profileComplete: false),
-        {
-          'profileComplete': false,
-          'photoUrl': 'https://lh3.googleusercontent.com/a/x',
-        },
-        {
-          'profileComplete': false,
-          'photoUrl': 'https://graph.facebook.com/v/pic',
-        },
-      ]) {
-        expect(
-          ProfileAccessGate.next(ageVerified: true, data: data),
-          ProfileAccessStep.initialCompletion,
-        );
-      }
-    });
-
-    test('sem país travado vai para Completar perfil', () {
+    test('sem país ou cidade vai para a tela curta de cidade', () {
+      expect(
+        ProfileAccessGate.next(ageVerified: true, data: null),
+        ProfileAccessStep.citySetup,
+      );
       expect(
         ProfileAccessGate.next(
           ageVerified: true,
           data: complete()..['countryLocked'] = false,
         ),
-        ProfileAccessStep.initialCompletion,
+        ProfileAccessStep.citySetup,
       );
       expect(
         ProfileAccessGate.next(
           ageVerified: true,
           data: complete()..['homeCountryCode'] = '',
         ),
-        ProfileAccessStep.initialCompletion,
+        ProfileAccessStep.citySetup,
+      );
+      expect(
+        ProfileAccessGate.next(
+          ageVerified: true,
+          data: complete()..remove('cityName'),
+        ),
+        ProfileAccessStep.citySetup,
+      );
+      expect(
+        ProfileAccessGate.next(
+          ageVerified: true,
+          data: complete()
+            ..remove('cityLat')
+            ..remove('cityLng'),
+        ),
+        ProfileAccessStep.citySetup,
       );
     });
 
-    test('conta antiga sem foto, bio ou interesse vai para a tela nova', () {
+    test('idade + cidade entram no app mesmo sem foto, bio ou interesses', () {
       expect(
         ProfileAccessGate.next(
-            ageVerified: true, data: complete(photo: false)),
-        ProfileAccessStep.repairCompletion,
+          ageVerified: true,
+          data: complete(
+            profileComplete: false,
+            photo: false,
+            bio: false,
+            interest: false,
+          ),
+        ),
+        ProfileAccessStep.ready,
+      );
+      expect(
+        ProfileAccessGate.next(ageVerified: true, data: complete(photo: false)),
+        ProfileAccessStep.ready,
       );
       expect(
         ProfileAccessGate.next(ageVerified: true, data: complete(bio: false)),
-        ProfileAccessStep.repairCompletion,
-      );
-      expect(
-        ProfileAccessGate.next(
-            ageVerified: true, data: complete(interest: false)),
-        ProfileAccessStep.repairCompletion,
+        ProfileAccessStep.ready,
       );
     });
 
