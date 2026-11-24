@@ -18,6 +18,7 @@ const entries = {
   purgeExpiredShareExtensionData: ["maintenance", "Scheduled security cleanup."],
   onPresenceConnectionWritten: ["maintenance", "Automatic presence aggregation/cleanup."],
   reconcilePresenceCounters: ["maintenance", "Scheduled presence reconciliation."],
+  sendSignupReminders: ["maintenance", "Scheduled push; only targets age-verified users (pushPolicyBlockCode)."],
   flushPresenceDisplayCounters: ["maintenance", "Scheduled display counter publish to RTDB."],
   onGroupMessageCreated: ["trigger", "Automatic unread/push; recipients are age-filtered."],
   onPrivateMessageCreated: ["trigger", "Automatic unread/push; recipients are age-filtered."],

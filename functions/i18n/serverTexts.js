@@ -455,6 +455,20 @@ const TEXTS = Object.freeze({
     "es": "No se pudo generar el código. Inténtalo de nuevo.",
     "fr": "Impossible de créer le code. Réessayez.",
   }),
+  "push_signup_reminder_title": Object.freeze({
+    "pt-BR": "Falta pouco!",
+    "pt-PT": "Está quase!",
+    "en": "Almost there!",
+    "es": "¡Ya casi!",
+    "fr": "Vous y êtes presque !",
+  }),
+  "push_signup_reminder_body": Object.freeze({
+    "pt-BR": "Termine seu perfil para começar a conhecer pessoas no Remdy.",
+    "pt-PT": "Conclua o seu perfil para começar a conhecer pessoas no Remdy.",
+    "en": "Finish your profile to start meeting people on Remdy.",
+    "es": "Completa tu perfil para empezar a conocer gente en Remdy.",
+    "fr": "Terminez votre profil pour commencer à rencontrer des gens sur Remdy.",
+  }),
 });
 
 const KEYS = Object.freeze(Object.keys(TEXTS));
