@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 import 'profile_about.dart';
 import 'profile_photo.dart';
 import 'user_interests.dart';
@@ -108,6 +110,49 @@ class ProfileCompletion {
       out['interests'] = UserInterests.sanitize(interests);
     }
     return out;
+  }
+
+  /// Campos do reparo que o Editar perfil / UserInterests.save já espelham
+  /// em publicUsers. Não inclui e-mail, data de nascimento nem flags privadas.
+  static const List<String> publicMirrorKeys = [
+    'interests',
+    'about',
+    'photoUrl',
+    'profilePhotoUrl',
+    'profileComplete',
+    'updatedAt',
+  ];
+
+  static Map<String, dynamic> publicMirrorFromRepair(
+      Map<String, dynamic> payload) {
+    return {
+      for (final k in publicMirrorKeys)
+        if (payload.containsKey(k)) k: payload[k],
+    };
+  }
+
+  /// Grava o reparo em users e publicUsers no mesmo batch (merge).
+  static Future<void> persistRepair(
+    String uid,
+    Map<String, dynamic> payload, {
+    FirebaseFirestore? db,
+  }) async {
+    final fs = db ?? FirebaseFirestore.instance;
+    final data = Map<String, dynamic>.from(payload);
+    data['updatedAt'] = FieldValue.serverTimestamp();
+    final public = publicMirrorFromRepair(data);
+    final batch = fs.batch();
+    batch.set(
+      fs.collection('users').doc(uid),
+      data,
+      SetOptions(merge: true),
+    );
+    batch.set(
+      fs.collection('publicUsers').doc(uid),
+      public,
+      SetOptions(merge: true),
+    );
+    await batch.commit();
   }
 }
 

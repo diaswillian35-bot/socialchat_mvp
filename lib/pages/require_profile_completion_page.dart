@@ -179,11 +179,7 @@ class _RequireProfileCompletionPageState
           setState(() => _err = t.get('login_required_save_profile.'));
           return;
         }
-        payload['updatedAt'] = FieldValue.serverTimestamp();
-        await FirebaseFirestore.instance
-            .collection('users')
-            .doc(_uid)
-            .set(payload, SetOptions(merge: true));
+        await ProfileCompletion.persistRepair(_uid, payload);
       }
       if (!mounted) return;
       if (widget.onSave != null) return;

@@ -236,4 +236,47 @@ void main() {
       );
     });
   });
+
+  group('espelho do reparo em publicUsers', () {
+    test('copia interests, about, foto e profileComplete; ignora o resto', () {
+      final payload = ProfileCompletion.repairPayload(
+        needPhoto: true,
+        photoUrl: 'https://example.com/p.jpg',
+        needBio: true,
+        about: 'Bio nova',
+        needInterest: true,
+        interests: ['football', 'movies', 'games', 'tech'],
+      );
+      payload['updatedAt'] = 'server-ts';
+      payload['email'] = 'secret@example.com';
+      payload['dateOfBirth'] = '1990-01-01';
+
+      final pub = ProfileCompletion.publicMirrorFromRepair(payload);
+      expect(
+        pub['interests'],
+        ['football', 'movies', 'games', 'tech'],
+      );
+      expect(pub['about'], 'Bio nova');
+      expect(pub['photoUrl'], 'https://example.com/p.jpg');
+      expect(pub['profilePhotoUrl'], 'https://example.com/p.jpg');
+      expect(pub['profileComplete'], isTrue);
+      expect(pub['updatedAt'], 'server-ts');
+      expect(pub.containsKey('email'), isFalse);
+      expect(pub.containsKey('dateOfBirth'), isFalse);
+    });
+
+    test('só espelha o que o reparo realmente grava (só interesses)', () {
+      final payload = ProfileCompletion.repairPayload(
+        needPhoto: false,
+        needBio: false,
+        needInterest: true,
+        interests: ['travel'],
+      );
+      final pub = ProfileCompletion.publicMirrorFromRepair(payload);
+      expect(pub['interests'], ['travel']);
+      expect(pub['profileComplete'], isTrue);
+      expect(pub.containsKey('about'), isFalse);
+      expect(pub.containsKey('photoUrl'), isFalse);
+    });
+  });
 }

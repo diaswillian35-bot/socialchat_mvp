@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:socialchat_mvp/l10n/app_texts.dart';
 import 'package:socialchat_mvp/pages/require_profile_completion_page.dart';
+import 'package:socialchat_mvp/services/profile_completion.dart';
 import 'package:socialchat_mvp/widgets/interest_chips.dart';
 import 'package:socialchat_mvp/widgets/profile_photo_picker.dart';
 
@@ -173,5 +174,26 @@ void main() {
     expect(saved!['about'], 'Nova bio do teste');
     expect(saved!['profileComplete'], isTrue);
     expect(saved!.containsKey('photoUrl'), isFalse);
+  });
+
+  testWidgets('salvar interesses inclui interests no payload do reparo',
+      (tester) async {
+    Map<String, dynamic>? saved;
+    await pumpPage(
+      tester,
+      data: base(interest: false),
+      onSave: (uid, payload) async => saved = payload,
+    );
+    await tester.tap(find.text('Futebol'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('require_profile_save')));
+    await tester.pump();
+    await tester.pump();
+    expect(saved, isNotNull);
+    expect(saved!['interests'], contains('football'));
+    expect(saved!['profileComplete'], isTrue);
+    final pub = ProfileCompletion.publicMirrorFromRepair(saved!);
+    expect(pub['interests'], saved!['interests']);
+    expect(pub['profileComplete'], isTrue);
   });
 }
