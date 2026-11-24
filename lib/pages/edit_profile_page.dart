@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -7,6 +9,7 @@ import '../services/user_interests.dart';
 import '../services/profile_about.dart';
 import '../services/profile_completion.dart';
 import '../services/profile_photo.dart';
+import '../services/push_after_age.dart';
 import '../widgets/profile_photo_picker.dart';
 import '../widgets/interest_chips.dart';
 import '../data/countries_data.dart';
@@ -102,6 +105,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
   void initState() {
     super.initState();
     _load();
+    // b60: Completar perfil obrigatório só aparece depois da idade 18+.
+    // Garante o token para quem já estava travado aqui (lembrete de cadastro).
+    if (widget.blocking) unawaited(PushAfterAge.ensureForCurrentUser());
   }
 
   DocumentReference<Map<String, dynamic>> _userDoc(String uid) =>
