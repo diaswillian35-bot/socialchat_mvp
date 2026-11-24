@@ -185,7 +185,10 @@ service cloud.firestore {
         'moderation',
         // b44: selo de verificado só pelo servidor (markPhoneVerified).
         'verification',
-        'verified'
+        'verified',
+        // b60: lembrete de cadastro incompleto (sendSignupReminders).
+        'signupReminderCount',
+        'signupReminderLastAt'
       ];
     }
 
@@ -242,7 +245,8 @@ service cloud.firestore {
         && (!('accountDeleted' in d) || d.accountDeleted == false)
         && (!('role' in d) || d.role == null || d.role == '')
         && (!('roles' in d))
-        && (!('permissions' in d));
+        && (!('permissions' in d))
+        && (!d.keys().hasAny(['signupReminderCount', 'signupReminderLastAt']));
     }
 
     function isInternationalBetween(uidA, uidB) {
@@ -1143,10 +1147,11 @@ service cloud.firestore {
     }
 
     match /reports/{reportId} {
-      allow read: if false;
+      allow read: if hasAdminPermission('reports');
       allow create: if signedIn()
         && request.resource.data.fromUid == uid();
-      allow update, delete: if false;
+      allow update: if hasAdminPermission('reports');
+      allow delete: if false;
     }
 
     match /configCountries/{countryCode} {
