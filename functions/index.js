@@ -6539,6 +6539,7 @@ exports.onPlaceDescriptionApproved = onDocumentWritten(
 // Public place pages (read-only SSR). Deploy only the named functions.
 exports.renderPublicPlacePage = require('./public_places').renderPublicPlacePage;
 exports.renderPlacesSitemap = require('./public_places').renderPlacesSitemap;
+exports.renderPublicGroupPage = require('./public_groups').renderPublicGroupPage;
 
 // Salas de áudio ao vivo nos grupos (build 42, teste). Sem gravação.
 exports.audioRoomAction = require("./audio_room").audioRoomAction;

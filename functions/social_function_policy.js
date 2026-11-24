@@ -3,6 +3,7 @@
 const entries = {
   renderPublicPlacePage: ["public-read", "Read-only published business landing page; no social actions or private fields."],
   renderPlacesSitemap: ["public-read", "Read-only public place URLs for search indexing; no account or social content."],
+  renderPublicGroupPage: ["public-read", "Read-only link preview for public group invite pages; private groups keep generic art; no social actions."],
   confirmAdultAge: ["essential", "Required to complete age verification."],
   deleteMyAccount: ["essential", "Account deletion must remain available."],
   revokeShareExtensionSessions: ["essential", "Logout/security token revocation."],
