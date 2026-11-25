@@ -2134,5 +2134,9 @@
   "profile_needed_for_group_send_body": "Para enviar no grupo ou na sala, complete seu perfil com foto, bio e interesses.",
   "profile_needed_for_event_create_title": "Complete seu perfil para criar um evento",
   "profile_needed_for_event_create_body": "Para criar um evento, complete seu perfil com foto, bio e interesses.",
-  "have_invite": "Tenho um convite"
+  "have_invite": "Tenho um convite",
+  "signup_photo_name_title": "Seu nome e sua foto",
+  "signup_photo_name_body": "Assim as pessoas te reconhecem no Remdy. Nome e foto são obrigatórios.",
+  "profile_photo_camera": "Câmera",
+  "profile_photo_gallery": "Galeria"
 }

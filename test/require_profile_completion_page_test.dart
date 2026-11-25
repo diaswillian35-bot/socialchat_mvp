@@ -37,6 +37,7 @@ void main() {
     required Map<String, dynamic> data,
     String? providerPhotoUrl,
     String uid = 'test-uid',
+    bool allowPop = false,
     Future<void> Function(String, Map<String, dynamic>)? onSave,
     Future<void> Function()? onLogout,
     Future<String?> Function(String)? pickPhoto,
@@ -47,6 +48,7 @@ void main() {
           initialData: data,
           providerPhotoUrl: providerPhotoUrl,
           uid: uid,
+          allowPop: allowPop,
           onSave: onSave,
           onLogout: onLogout,
           pickPhoto: pickPhoto,
@@ -98,7 +100,8 @@ void main() {
     expect(find.byKey(const Key('require_profile_about')), findsNothing);
   });
 
-  testWidgets('pré-preenche foto do provedor (Google/Facebook fake) e grava no save',
+  testWidgets(
+      'pré-preenche foto do provedor (Google/Facebook fake) e grava no save',
       (tester) async {
     Map<String, dynamic>? saved;
     await pumpPage(
@@ -115,8 +118,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(saved, isNotNull);
-    expect(saved!['photoUrl'],
-        'https://lh3.googleusercontent.com/a/fake-user');
+    expect(saved!['photoUrl'], 'https://lh3.googleusercontent.com/a/fake-user');
     expect(saved!['profilePhotoUrl'],
         'https://lh3.googleusercontent.com/a/fake-user');
     expect(saved!.containsKey('about'), isFalse);
@@ -224,4 +226,22 @@ void main() {
     expect(find.byKey(const Key('require_profile_logout')), findsNothing);
     expect(tester.widget<PopScope>(find.byType(PopScope).first).canPop, isTrue);
   });
+
+  testWidgets(
+    'não pede de novo foto nem nome se já estão preenchidos (gate do PV)',
+    (tester) async {
+      await pumpPage(
+        tester,
+        data: {
+          ...base(photo: true, bio: false, interest: false),
+          'name': 'Maria Silva',
+        },
+        allowPop: true,
+      );
+      expect(find.byType(ProfilePhotoPicker), findsNothing);
+      expect(find.byKey(const Key('require_profile_name')), findsNothing);
+      expect(find.byKey(const Key('require_profile_about')), findsOneWidget);
+      expect(find.byType(InterestChips), findsOneWidget);
+    },
+  );
 }

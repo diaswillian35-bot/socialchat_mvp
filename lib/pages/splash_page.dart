@@ -7,6 +7,7 @@ import 'email_verification_page.dart';
 import 'main_shell_page.dart'; // contém MainShell (mantido)
 import 'login_page.dart';
 import 'signup_city_page.dart';
+import 'signup_photo_name_page.dart';
 import 'auth_gate.dart';
 import 'age_verification_page.dart';
 import '../services/age_verification.dart';
@@ -72,6 +73,10 @@ class _SplashPageState extends State<SplashPage> {
       }
       if (step == ProfileAccessStep.citySetup) {
         _replace(const SignupCityPage());
+        return;
+      }
+      if (step == ProfileAccessStep.photoNameSetup) {
+        _replace(const SignupPhotoNamePage());
         return;
       }
 

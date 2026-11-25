@@ -5,12 +5,12 @@ import 'package:socialchat_mvp/services/profile_action_gate.dart';
 
 void main() {
   Map<String, dynamic> complete() => {
-    'profileComplete': true,
-    'name': 'Ana',
-    'photoUrl': 'https://example.com/p.jpg',
-    'about': 'Olá, eu moro no Paraná.',
-    'interests': ['music'],
-  };
+        'profileComplete': true,
+        'name': 'Ana',
+        'photoUrl': 'https://example.com/p.jpg',
+        'about': 'Olá, eu moro no Paraná.',
+        'interests': ['music'],
+      };
 
   test('isReady exige flag, foto, bio, interesse e nome', () {
     expect(ProfileActionGate.isReady(null), isFalse);
@@ -46,7 +46,11 @@ void main() {
       final splash = File('lib/pages/splash_page.dart').readAsStringSync();
       expect(auth, contains('SignupCityPage'));
       expect(splash, contains('SignupCityPage'));
+      expect(auth, contains('SignupPhotoNamePage'));
+      expect(splash, contains('SignupPhotoNamePage'));
       expect(auth, contains('ProfileAccessStep.citySetup'));
+      expect(auth, contains('ProfileAccessStep.photoNameSetup'));
+      expect(splash, contains('ProfileAccessStep.photoNameSetup'));
       expect(auth, isNot(contains('EditProfilePage(blocking: true)')));
       expect(splash, isNot(contains('EditProfilePage(blocking: true)')));
       expect(auth, isNot(contains('RequireProfileCompletionPage')));

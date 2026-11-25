@@ -2134,5 +2134,9 @@
   "profile_needed_for_group_send_body": "To send messages in a group or room, complete your profile with a photo, a bio and interests.",
   "profile_needed_for_event_create_title": "Complete your profile to create an event",
   "profile_needed_for_event_create_body": "To create an event, complete your profile with a photo, a bio and interests.",
-  "have_invite": "I have an invite"
+  "have_invite": "I have an invite",
+  "signup_photo_name_title": "Your name and photo",
+  "signup_photo_name_body": "This is how people recognize you on Remdy. Name and photo are required.",
+  "profile_photo_camera": "Camera",
+  "profile_photo_gallery": "Gallery"
 }

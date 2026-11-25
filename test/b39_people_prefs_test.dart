@@ -156,12 +156,14 @@ void main() {
     testWidgets('mostra o aviso e o botão de desbloquear', (tester) async {
       var tapped = false;
       await tester.pumpWidget(_app(Scaffold(
-          bottomNavigationBar: DmBlockedSelfBar(onUnlock: () => tapped = true))));
+          bottomNavigationBar:
+              DmBlockedSelfBar(onUnlock: () => tapped = true))));
       expect(
-          find.text('Seu privado está bloqueado. Para conhecer pessoas, desbloqueie.'),
+          find.text(
+              'Seu privado está bloqueado. Para conhecer pessoas, desbloqueie.'),
           findsOneWidget);
-      expect(find.text('Não quero conhecer ninguém, só usar o app'),
-          findsNothing);
+      expect(
+          find.text('Não quero conhecer ninguém, só usar o app'), findsNothing);
       await tester.tap(find.byKey(const Key('dm_blocked_unlock')));
       expect(tapped, isTrue);
     });
@@ -268,8 +270,7 @@ void main() {
           _src('lib/services/welcome_choice.dart')
               .contains('ExploreOnly.setMode(uid, false)'),
           isTrue);
-      expect(
-          _src('lib/services/welcome_choice.dart').contains('DmBlock.save'),
+      expect(_src('lib/services/welcome_choice.dart').contains('DmBlock.save'),
           isTrue);
     });
   });
@@ -372,18 +373,32 @@ void main() {
       await tester.tap(find.byKey(const Key('profile_photo_pick')));
       expect(picked, 1);
     });
-    test('cadastro curto entra sem foto; Completar perfil pede a foto no PV', () {
+    test(
+        'cadastro curto pede foto e nome depois da cidade; Completar perfil não pede de novo se já preenchidos',
+        () {
       final e = _src('lib/pages/edit_profile_page.dart');
       expect(e.contains('ProfilePhotoPicker('), isTrue);
       expect(e.contains('profile_photo_required'), isTrue);
       expect(_src('lib/pages/splash_page.dart'), contains('SignupCityPage'));
       expect(_src('lib/pages/auth_gate.dart'), contains('SignupCityPage'));
       expect(
+          _src('lib/pages/splash_page.dart'), contains('SignupPhotoNamePage'));
+      expect(_src('lib/pages/auth_gate.dart'), contains('SignupPhotoNamePage'));
+      expect(
         _src('lib/pages/require_profile_completion_page.dart'),
         contains('profile_photo_required'),
       );
+      expect(
+        _src('lib/pages/require_profile_completion_page.dart'),
+        contains('ProfileCompletion.missingPhoto'),
+      );
+      expect(
+        _src('lib/pages/require_profile_completion_page.dart'),
+        contains('ProfileCompletion.hasName'),
+      );
       for (final code in ['pt-BR', 'en', 'es', 'fr']) {
         expect(_load(code)['profile_photo_required'], isNotNull, reason: code);
+        expect(_load(code)['signup_photo_name_title'], isNotNull, reason: code);
       }
     });
   });

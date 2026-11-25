@@ -27,6 +27,7 @@ import '../services/google_sign_in_service.dart';
 import '../services/welcome_choice.dart';
 import 'welcome_choice_page.dart';
 import 'signup_city_page.dart';
+import 'signup_photo_name_page.dart';
 import '../services/profile_completion.dart';
 import '../features/locais/logic/pending_my_places.dart';
 import '../features/locais/ui/place_submissions_page.dart';
@@ -54,10 +55,8 @@ class _AuthGateState extends State<AuthGate> {
       return _userDocFuture!;
     }
     _cachedUid = uid;
-    _userDocFuture = FirebaseFirestore.instance
-        .collection('users')
-        .doc(uid)
-        .get();
+    _userDocFuture =
+        FirebaseFirestore.instance.collection('users').doc(uid).get();
     return _userDocFuture!;
   }
 
@@ -162,8 +161,7 @@ class _AuthGateState extends State<AuthGate> {
         hasUser: true,
         needsEmailVerification: authRequiresEmailVerification(user),
         ageVerified: AgeVerification.isVerified(data),
-        needsProfilePhoto:
-            ProfileAccessGate.next(
+        needsProfilePhoto: ProfileAccessGate.next(
               ageVerified: AgeVerification.isVerified(data),
               data: data,
             ) !=
@@ -233,6 +231,9 @@ class _AuthGateState extends State<AuthGate> {
             }
             if (step == ProfileAccessStep.citySetup) {
               return const SignupCityPage();
+            }
+            if (step == ProfileAccessStep.photoNameSetup) {
+              return const SignupPhotoNamePage();
             }
             BlockVisibility.attach(user.uid);
             WidgetsBinding.instance.addPostFrameCallback((_) {

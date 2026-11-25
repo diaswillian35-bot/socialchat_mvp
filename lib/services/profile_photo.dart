@@ -49,11 +49,15 @@ class ProfilePhoto {
     );
   }
 
-  /// Mesmo fluxo do Menu > Perfil: galeria, qualidade 80,
+  /// Mesmo fluxo do Menu > Perfil: qualidade 80,
   /// users/{uid}/profile/{uuid}.jpg. Null se cancelou.
-  static Future<String?> pickAndUpload(String uid) async {
-    final file = await ImagePicker()
-        .pickImage(source: ImageSource.gallery, imageQuality: 80);
+  /// [source] escolhe câmera ou galeria (padrão: galeria, como hoje).
+  static Future<String?> pickAndUpload(
+    String uid, {
+    ImageSource source = ImageSource.gallery,
+  }) async {
+    final file =
+        await ImagePicker().pickImage(source: source, imageQuality: 80);
     if (file == null) return null;
     final ref = FirebaseStorage.instance
         .ref()

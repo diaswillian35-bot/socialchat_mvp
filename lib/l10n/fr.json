@@ -2134,5 +2134,9 @@
   "profile_needed_for_group_send_body": "Pour écrire dans un groupe ou un salon, complétez votre profil avec une photo, une bio et des centres d’intérêt.",
   "profile_needed_for_event_create_title": "Complétez votre profil pour créer un événement",
   "profile_needed_for_event_create_body": "Pour créer un événement, complétez votre profil avec une photo, une bio et des centres d’intérêt.",
-  "have_invite": "J’ai une invitation"
+  "have_invite": "J’ai une invitation",
+  "signup_photo_name_title": "Votre nom et votre photo",
+  "signup_photo_name_body": "C’est ainsi que les gens vous reconnaissent sur Remdy. Le nom et la photo sont obligatoires.",
+  "profile_photo_camera": "Appareil photo",
+  "profile_photo_gallery": "Galerie"
 }

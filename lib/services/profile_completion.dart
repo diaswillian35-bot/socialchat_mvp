@@ -74,6 +74,10 @@ class ProfileCompletion {
   static bool missingBio(Map<String, dynamic>? data) => !hasBio(data);
   static bool missingInterest(Map<String, dynamic>? data) => !hasInterest(data);
 
+  /// Depois da cidade: falta foto ou nome para entrar no app.
+  static bool needsPhotoNameSetup(Map<String, dynamic>? data) =>
+      !hasPhoto(data) || !hasName(data);
+
   /// Chave l10n do texto "Para continuar usando o Remdy…", conforme o que falta.
   static String bodyKey({
     required bool needPhoto,
@@ -95,10 +99,10 @@ class ProfileCompletion {
   }
 
   static String bodyKeyFromData(Map<String, dynamic>? data) => bodyKey(
-    needPhoto: missingPhoto(data),
-    needBio: missingBio(data),
-    needInterest: missingInterest(data),
-  );
+        needPhoto: missingPhoto(data),
+        needBio: missingBio(data),
+        needInterest: missingInterest(data),
+      );
 
   /// Null se o salvamento pode seguir; senão a chave l10n do erro.
   static String? validateForSave({
@@ -193,11 +197,13 @@ class ProfileCompletion {
 
 /// Próxima tela depois da idade (AuthGate / Splash).
 /// `initialCompletion` e `repairCompletion` ficam só por compatibilidade
-/// com testes antigos; o gate novo não os devolve: foto/bio/interesses
-/// não bloqueiam a entrada (vão no Completar perfil por ação).
+/// com testes antigos; o gate novo não os devolve. Bio e interesses não
+/// bloqueiam a entrada (vão no Completar perfil por ação). Foto e nome
+/// são pedidos logo depois da cidade, antes de entrar no app.
 enum ProfileAccessStep {
   age,
   citySetup,
+  photoNameSetup,
   initialCompletion,
   repairCompletion,
   ready,
@@ -213,6 +219,9 @@ class ProfileAccessGate {
     if (!ageVerified) return ProfileAccessStep.age;
     if (ProfileCompletion.needsCitySetup(data)) {
       return ProfileAccessStep.citySetup;
+    }
+    if (ProfileCompletion.needsPhotoNameSetup(data)) {
+      return ProfileAccessStep.photoNameSetup;
     }
     return ProfileAccessStep.ready;
   }

@@ -8,12 +8,14 @@ Map<String, dynamic> complete({
   bool profileComplete = true,
   bool country = true,
   bool language = true,
+  bool name = true,
 }) =>
     {
       'profileComplete': profileComplete,
       if (photo) 'photoUrl': 'https://example.com/p.jpg',
       if (bio) 'about': 'Olá, eu moro no Paraná.',
       if (interest) 'interests': ['music', 'tech'],
+      if (name) 'name': 'Maria Silva',
       if (country) ...{
         'homeCountryCode': 'br',
         'countryLocked': true,
@@ -54,8 +56,15 @@ void main() {
       expect(ProfileCompletion.hasBio({'about': '  oi  '}), isTrue);
       expect(ProfileCompletion.hasBio({'about': '   '}), isFalse);
       expect(ProfileCompletion.hasBio({}), isFalse);
-      expect(ProfileCompletion.hasInterest({'interests': ['music']}), isTrue);
-      expect(ProfileCompletion.hasInterest({'interests': ['nao-existe']}),
+      expect(
+          ProfileCompletion.hasInterest({
+            'interests': ['music']
+          }),
+          isTrue);
+      expect(
+          ProfileCompletion.hasInterest({
+            'interests': ['nao-existe']
+          }),
           isFalse);
       expect(ProfileCompletion.hasInterest({'interests': []}), isFalse);
     });
@@ -67,7 +76,8 @@ void main() {
     });
 
     test('conta nova (!profileComplete) vai para Completar perfil', () {
-      final data = complete(profileComplete: false, photo: false, bio: false, interest: false);
+      final data = complete(
+          profileComplete: false, photo: false, bio: false, interest: false);
       expect(ProfileCompletion.needsInitialCompletion(data), isTrue);
       expect(ProfileCompletion.needsRepair(data), isFalse);
     });
@@ -215,7 +225,7 @@ void main() {
       );
     });
 
-    test('idade + cidade entram no app mesmo sem foto, bio ou interesses', () {
+    test('idade + cidade sem foto ou nome vão para a tela de foto e nome', () {
       expect(
         ProfileAccessGate.next(
           ageVerified: true,
@@ -224,19 +234,41 @@ void main() {
             photo: false,
             bio: false,
             interest: false,
+            name: false,
           ),
         ),
-        ProfileAccessStep.ready,
+        ProfileAccessStep.photoNameSetup,
       );
       expect(
         ProfileAccessGate.next(ageVerified: true, data: complete(photo: false)),
-        ProfileAccessStep.ready,
+        ProfileAccessStep.photoNameSetup,
       );
       expect(
-        ProfileAccessGate.next(ageVerified: true, data: complete(bio: false)),
-        ProfileAccessStep.ready,
+        ProfileAccessGate.next(ageVerified: true, data: complete(name: false)),
+        ProfileAccessStep.photoNameSetup,
       );
     });
+
+    test(
+      'idade + cidade + foto + nome entram no app mesmo sem bio ou interesses',
+      () {
+        expect(
+          ProfileAccessGate.next(
+            ageVerified: true,
+            data: complete(
+              profileComplete: false,
+              bio: false,
+              interest: false,
+            ),
+          ),
+          ProfileAccessStep.ready,
+        );
+        expect(
+          ProfileAccessGate.next(ageVerified: true, data: complete(bio: false)),
+          ProfileAccessStep.ready,
+        );
+      },
+    );
 
     test('perfil pronto segue para a Home', () {
       expect(

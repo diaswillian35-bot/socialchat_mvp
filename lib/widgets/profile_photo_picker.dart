@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../l10n/app_texts.dart';
 
@@ -18,6 +19,32 @@ class ProfilePhotoPicker extends StatelessWidget {
   final VoidCallback? onPick;
   final bool busy;
   final bool showError;
+
+  /// Folha Câmera / Galeria, no mesmo estilo do chat e dos grupos.
+  static Future<ImageSource?> pickSource(BuildContext context) {
+    final t = AppTexts.current;
+    return showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              key: const Key('profile_photo_source_gallery'),
+              leading: const Icon(Icons.photo_library_outlined),
+              title: Text(t.get('profile_photo_gallery')),
+              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+            ),
+            ListTile(
+              key: const Key('profile_photo_source_camera'),
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: Text(t.get('profile_photo_camera')),
+              onTap: () => Navigator.pop(ctx, ImageSource.camera),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   static const LinearGradient _primaryGradient = LinearGradient(
     colors: [Color(0xFF313A5F), Color(0xFF264E9A)],
