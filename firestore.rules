@@ -15,7 +15,8 @@ service cloud.firestore {
           .data.get('ageVerificationStatus', '') == 'verified';
     }
 
-    // Compatível com a 59: quem está nas lojas só conversa com profileComplete.
+    // b60: PV (conversa e mensagem) exige profileComplete. Mensagem em grupo
+    // não usa este helper — o grupo permanece livre (só signedIn / 18+).
     // Sem deploy esta regra ainda não vale no projeto ao vivo.
     function profileComplete() {
       return signedIn()
@@ -922,7 +923,7 @@ service cloud.firestore {
         }
 
         function isValidMessageCreate() {
-          return profileComplete()
+          return signedIn()
             && canAccessGroupMessages()
             && groupNotDeleted()
             && canAccessInternationalGroup(groupId)

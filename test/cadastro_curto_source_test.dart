@@ -61,9 +61,29 @@ void main() {
     },
   );
 
-  test('regras de conversa e grupo exigem profileComplete (sem deploy)', () {
+  test('regras: PV exige profileComplete; mensagem em grupo não', () {
     final rules = src('firestore.rules');
     expect(rules, contains('function profileComplete()'));
+    // Conversas e mensagens de PV.
     expect(rules, contains('allow create: if profileComplete()'));
+    expect(
+      rules,
+      contains(RegExp(
+        r'match /conversations/\{cid\}[\s\S]*?allow create: if profileComplete\(\)',
+      )),
+    );
+    expect(
+      rules,
+      contains(RegExp(
+        r'allow create: if profileComplete\(\)\s*&& isParticipantById',
+      )),
+    );
+    // Mensagem em grupo: só signedIn (18+), sem profileComplete.
+    final start = rules.indexOf('function isValidMessageCreate()');
+    expect(start, greaterThan(0));
+    final end = rules.indexOf('allow create: if isValidMessageCreate()', start);
+    final groupCreate = rules.substring(start, end);
+    expect(groupCreate, contains('return signedIn()'));
+    expect(groupCreate, isNot(contains('profileComplete()')));
   });
 }
