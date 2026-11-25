@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../widgets/publish_cta_card.dart';
 import '../services/admin_access.dart';
 import 'create_event_page.dart';
+import '../services/profile_action_gate.dart';
 import 'edit_profile_page.dart';
 import 'my_events_page.dart';
 import 'package:share_plus/share_plus.dart';
@@ -1791,7 +1792,14 @@ Widget build(BuildContext context) {
                       icon: Icons.event_available_outlined,
                       title: AppTexts.t('event_cta_title'),
                       subtitle: AppTexts.t('event_cta_subtitle'),
-                      onTap: () {
+                      onTap: () async {
+                        if (!await ProfileActionGate.ensure(
+                          context,
+                          kind: ProfileActionKind.eventCreate,
+                        )) {
+                          return;
+                        }
+                        if (!context.mounted) return;
                         Navigator.push(
                           context,
                           MaterialPageRoute(

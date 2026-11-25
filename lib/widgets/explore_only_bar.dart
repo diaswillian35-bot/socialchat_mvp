@@ -68,3 +68,61 @@ class ExploreOnlyBar extends StatelessWidget {
     );
   }
 }
+
+/// Aviso no lugar da antiga opção "Só explorar": privado bloqueado +
+/// botão para desbloquear (mesmo [DmBlock.unlock] do Menu).
+/// Mesmo container da barra anterior (navy, raio 18, mesmos paddings).
+class DmBlockedSelfBar extends StatelessWidget {
+  const DmBlockedSelfBar({
+    super.key,
+    this.onUnlock,
+    this.unlocking = false,
+  });
+
+  final VoidCallback? onUnlock;
+  final bool unlocking;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTexts.current;
+    final scheme = Theme.of(context).colorScheme;
+    return SafeArea(
+      top: false,
+      child: Container(
+        key: const ValueKey('dm-blocked-self-bar'),
+        margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+        padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+        decoration: BoxDecoration(
+          color: scheme.primary,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.lock_outline_rounded, color: scheme.onPrimary, size: 20),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                t.get('dm_blocked_meet_hint'),
+                style: TextStyle(
+                    color: scheme.onPrimary,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14),
+              ),
+            ),
+            TextButton(
+              key: const Key('dm_blocked_unlock'),
+              onPressed: unlocking ? null : onUnlock,
+              child: Text(
+                t.get('dm_blocked_unlock'),
+                style: TextStyle(
+                  color: scheme.onPrimary,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

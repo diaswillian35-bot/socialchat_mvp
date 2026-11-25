@@ -140,6 +140,8 @@ async function executeSendDmMessage(db, uid, data, opts = {}) {
     const otherRef = db.collection("users").doc(otherUid);
     const otherSnap = await tx.get(otherRef);
     const senderData = senderSnap.data() || {};
+    const { assertProfileCompleteData } = require("./profile_complete_guard");
+    assertProfileCompleteData(senderData, { httpsError });
     const otherData = otherSnap.data() || {};
 
     const blockedSelf = accountBlocked(senderData);

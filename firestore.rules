@@ -15,6 +15,14 @@ service cloud.firestore {
           .data.get('ageVerificationStatus', '') == 'verified';
     }
 
+    // Compatível com a 59: quem está nas lojas só conversa com profileComplete.
+    // Sem deploy esta regra ainda não vale no projeto ao vivo.
+    function profileComplete() {
+      return signedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid))
+          .data.get('profileComplete', false) == true;
+    }
+
     function uid() {
       return request.auth.uid;
     }
@@ -185,7 +193,10 @@ service cloud.firestore {
         'moderation',
         // b44: selo de verificado só pelo servidor (markPhoneVerified).
         'verification',
-        'verified'
+        'verified',
+        // b60: lembrete de cadastro incompleto (sendSignupReminders).
+        'signupReminderCount',
+        'signupReminderLastAt'
       ];
     }
 
@@ -242,7 +253,8 @@ service cloud.firestore {
         && (!('accountDeleted' in d) || d.accountDeleted == false)
         && (!('role' in d) || d.role == null || d.role == '')
         && (!('roles' in d))
-        && (!('permissions' in d));
+        && (!('permissions' in d))
+        && (!d.keys().hasAny(['signupReminderCount', 'signupReminderLastAt']));
     }
 
     function isInternationalBetween(uidA, uidB) {
@@ -591,7 +603,7 @@ service cloud.firestore {
         || uid() in resource.data.participants
       );
 
-      allow create: if signedIn()
+      allow create: if profileComplete()
         && uid() in request.resource.data.participants
         && request.resource.data.participants is list
         && request.resource.data.participants.size() == 2
@@ -628,7 +640,8 @@ service cloud.firestore {
       match /messages/{mid} {
         allow read: if isParticipantById(cid);
 
-        allow create: if isParticipantById(cid)
+        allow create: if profileComplete()
+          && isParticipantById(cid)
           && request.resource.data.fromUid == uid()
           && request.resource.data.senderId == uid()
           && request.resource.data.toUid in partsFrom(conv(cid).data)
@@ -909,7 +922,7 @@ service cloud.firestore {
         }
 
         function isValidMessageCreate() {
-          return signedIn()
+          return profileComplete()
             && canAccessGroupMessages()
             && groupNotDeleted()
             && canAccessInternationalGroup(groupId)
@@ -1143,10 +1156,11 @@ service cloud.firestore {
     }
 
     match /reports/{reportId} {
-      allow read: if false;
+      allow read: if hasAdminPermission('reports');
       allow create: if signedIn()
         && request.resource.data.fromUid == uid();
-      allow update, delete: if false;
+      allow update: if hasAdminPermission('reports');
+      allow delete: if false;
     }
 
     match /configCountries/{countryCode} {

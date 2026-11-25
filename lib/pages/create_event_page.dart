@@ -10,6 +10,7 @@ import '../services/event_image_storage.dart';
 import '../services/event_management_service.dart';
 import '../utils/event_timezone.dart';
 import '../widgets/events/event_editorial_wizard.dart';
+import '../services/profile_action_gate.dart';
 
 class CreateEventPage extends StatefulWidget {
   const CreateEventPage({super.key});
@@ -57,6 +58,13 @@ class _CreateEventPageState extends State<CreateEventPage> {
   Future<void> _onSubmit(EventEditorialDraft draft) async {
     final uid = _uid;
     if (uid == null) return;
+    if (!await ProfileActionGate.ensure(
+      context,
+      kind: ProfileActionKind.eventCreate,
+    )) {
+      return;
+    }
+    if (!mounted) return;
 
     String? createdEventId;
     final uploadedPhotos = <String>[];

@@ -12,6 +12,7 @@ import '../widget/online_dot.dart';
 import '../widgets/blocked_uids_builder.dart';
 import 'chat_page.dart';
 import 'user_search_page.dart';
+import '../services/profile_action_gate.dart';
 
 class MessagesPage extends StatefulWidget {
   const MessagesPage({super.key});
@@ -263,6 +264,13 @@ class _MessagesPageState extends State<MessagesPage> {
                   unread: unreadFinal,
                   onLongPress: () => _openConversationActions(convDoc.id),
                   onTap: () async {
+                    if (!await ProfileActionGate.ensure(
+                      context,
+                      kind: ProfileActionKind.dm,
+                    )) {
+                      return;
+                    }
+                    if (!context.mounted) return;
                     if (!await BlockService.allowOpenPeer(otherUid)) {
                       return;
                     }
@@ -296,6 +304,13 @@ class _MessagesPageState extends State<MessagesPage> {
                     unread: unreadFinal,
                     onLongPress: () => _openConversationActions(convDoc.id),
                     onTap: () async {
+                      if (!await ProfileActionGate.ensure(
+                        context,
+                        kind: ProfileActionKind.dm,
+                      )) {
+                        return;
+                      }
+                      if (!context.mounted) return;
                       if (!await BlockService.allowOpenPeer(otherUid)) {
                         return;
                       }

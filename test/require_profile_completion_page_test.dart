@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:socialchat_mvp/l10n/app_texts.dart';
 import 'package:socialchat_mvp/pages/require_profile_completion_page.dart';
+import 'package:socialchat_mvp/services/profile_completion.dart';
 import 'package:socialchat_mvp/widgets/interest_chips.dart';
 import 'package:socialchat_mvp/widgets/profile_photo_picker.dart';
 
@@ -36,6 +37,7 @@ void main() {
     required Map<String, dynamic> data,
     String? providerPhotoUrl,
     String uid = 'test-uid',
+    bool allowPop = false,
     Future<void> Function(String, Map<String, dynamic>)? onSave,
     Future<void> Function()? onLogout,
     Future<String?> Function(String)? pickPhoto,
@@ -46,6 +48,7 @@ void main() {
           initialData: data,
           providerPhotoUrl: providerPhotoUrl,
           uid: uid,
+          allowPop: allowPop,
           onSave: onSave,
           onLogout: onLogout,
           pickPhoto: pickPhoto,
@@ -97,7 +100,8 @@ void main() {
     expect(find.byKey(const Key('require_profile_about')), findsNothing);
   });
 
-  testWidgets('pré-preenche foto do provedor (Google/Facebook fake) e grava no save',
+  testWidgets(
+      'pré-preenche foto do provedor (Google/Facebook fake) e grava no save',
       (tester) async {
     Map<String, dynamic>? saved;
     await pumpPage(
@@ -114,8 +118,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(saved, isNotNull);
-    expect(saved!['photoUrl'],
-        'https://lh3.googleusercontent.com/a/fake-user');
+    expect(saved!['photoUrl'], 'https://lh3.googleusercontent.com/a/fake-user');
     expect(saved!['profilePhotoUrl'],
         'https://lh3.googleusercontent.com/a/fake-user');
     expect(saved!.containsKey('about'), isFalse);
@@ -174,4 +177,71 @@ void main() {
     expect(saved!['profileComplete'], isTrue);
     expect(saved!.containsKey('photoUrl'), isFalse);
   });
+
+  testWidgets('salvar interesses inclui interests no payload do reparo',
+      (tester) async {
+    Map<String, dynamic>? saved;
+    await pumpPage(
+      tester,
+      data: base(interest: false),
+      onSave: (uid, payload) async => saved = payload,
+    );
+    await tester.tap(find.text('Futebol'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('require_profile_save')));
+    await tester.pump();
+    await tester.pump();
+    expect(saved, isNotNull);
+    expect(saved!['interests'], contains('football'));
+    expect(saved!['profileComplete'], isTrue);
+    final pub = ProfileCompletion.publicMirrorFromRepair(saved!);
+    expect(pub['interests'], saved!['interests']);
+    expect(pub['profileComplete'], isTrue);
+  });
+
+  testWidgets('allowPop usa o texto do PV, volta e esconde Sair', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RequireProfileCompletionPage(
+          initialData: base(photo: false, bio: false, interest: false),
+          uid: 'u1',
+          allowPop: true,
+          titleKey: 'profile_needed_for_dm_title',
+          bodyKey: 'profile_needed_for_dm_body',
+          onSave: (uid, payload) async {},
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Complete seu perfil para conversar'), findsOneWidget);
+    expect(
+      find.text(
+        'Para enviar mensagem privada, adicione foto, bio e pelo menos um interesse.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('require_profile_logout')), findsNothing);
+    expect(tester.widget<PopScope>(find.byType(PopScope).first).canPop, isTrue);
+  });
+
+  testWidgets(
+    'não pede de novo foto nem nome se já estão preenchidos (gate do PV)',
+    (tester) async {
+      await pumpPage(
+        tester,
+        data: {
+          ...base(photo: true, bio: false, interest: false),
+          'name': 'Maria Silva',
+        },
+        allowPop: true,
+      );
+      expect(find.byType(ProfilePhotoPicker), findsNothing);
+      expect(find.byKey(const Key('require_profile_name')), findsNothing);
+      expect(find.byKey(const Key('require_profile_about')), findsOneWidget);
+      expect(find.byType(InterestChips), findsOneWidget);
+    },
+  );
 }

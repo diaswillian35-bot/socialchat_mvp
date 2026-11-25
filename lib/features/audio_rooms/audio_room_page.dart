@@ -11,6 +11,7 @@ import 'audio_room_avatar.dart';
 import 'audio_room_float_chat.dart';
 import 'audio_room_controller.dart';
 import 'audio_room_service.dart';
+import '../../services/profile_action_gate.dart';
 
 const Color _text = Color(0xFF111827);
 const Color _muted = Color(0xFF6B7280);
@@ -122,6 +123,13 @@ class _AudioRoomPageState extends State<AudioRoomPage> {
 
   Future<void> _sendChat(String text) async {
     if (!ChatComposerText.hasSendableText(text)) return;
+    if (!await ProfileActionGate.ensure(
+      context,
+      kind: ProfileActionKind.groupSend,
+    )) {
+      return;
+    }
+    if (!mounted) return;
     final isTyped = text == _textC.text;
     try {
       await _c.sendChat(text);

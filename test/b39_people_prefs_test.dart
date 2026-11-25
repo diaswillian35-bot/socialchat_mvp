@@ -9,6 +9,7 @@ import 'package:socialchat_mvp/pages/country_people_page.dart';
 import 'package:socialchat_mvp/l10n/app_texts.dart';
 import 'package:socialchat_mvp/pages/welcome_choice_page.dart';
 import 'package:socialchat_mvp/services/explore_only.dart';
+import 'package:socialchat_mvp/services/dm_block.dart';
 import 'package:socialchat_mvp/services/interest_push_pref.dart';
 import 'package:socialchat_mvp/services/nearby_visibility.dart';
 import 'package:socialchat_mvp/services/people_country_hierarchy.dart';
@@ -128,9 +129,15 @@ void main() {
     }
     test('pt-PT: override só quando difere (resto cai no pt-BR)', () {
       final pt = _load('pt-PT');
+      // Chaves desta mudança têm de existir em pt-PT mesmo quando o
+      // texto coincide com o pt-BR (ex.: "Bloquear mensagens privadas").
+      const allowSame = {'welcome_explore_title'};
       for (final k in keys) {
-        if (pt.containsKey(k)) expect(pt[k], isNot(ptBr[k]), reason: k);
+        if (pt.containsKey(k) && !allowSame.contains(k)) {
+          expect(pt[k], isNot(ptBr[k]), reason: k);
+        }
       }
+      expect(pt.containsKey('welcome_explore_title'), isTrue);
       expect(pt['people_explore_only_switch'],
           'Não quero conhecer ninguém, só usar a app');
     });
@@ -141,26 +148,31 @@ void main() {
       expect(ptBr['menu_interest_push'],
           'Avisos de pessoas com interesses em comum');
       expect(ptBr['welcome_meet_title'], 'Quero conhecer pessoas');
-      expect(ptBr['welcome_explore_title'], 'Só explorar locais e eventos');
+      expect(ptBr['welcome_explore_title'], 'Bloquear mensagens privadas');
     });
   });
 
-  group('switch Só explorar (barra de Conheça Pessoas)', () {
-    testWidgets('mostra o texto novo e liga o modo', (tester) async {
-      bool? got;
+  group('aviso de privado bloqueado (barra de Conheça Pessoas)', () {
+    testWidgets('mostra o aviso e o botão de desbloquear', (tester) async {
+      var tapped = false;
       await tester.pumpWidget(_app(Scaffold(
           bottomNavigationBar:
-              ExploreOnlyBar(value: false, onChanged: (v) => got = v))));
-      expect(find.text('Não quero conhecer ninguém, só usar o app'),
+              DmBlockedSelfBar(onUnlock: () => tapped = true))));
+      expect(
+          find.text(
+              'Seu privado está bloqueado. Para conhecer pessoas, desbloqueie.'),
           findsOneWidget);
-      expect(find.text('Aparecer para pessoas perto de mim'), findsNothing);
-      await tester.tap(find.byKey(const Key('explore_only_switch')));
-      expect(got, isTrue);
+      expect(
+          find.text('Não quero conhecer ninguém, só usar o app'), findsNothing);
+      await tester.tap(find.byKey(const Key('dm_blocked_unlock')));
+      expect(tapped, isTrue);
     });
-    test('página usa a barra nova e a mesma lógica do Editar perfil', () {
+    test('página usa a barra de DM bloqueada e não o switch Só explorar', () {
       final s = _src('lib/pages/country_people_page.dart');
-      expect(s.contains('ExploreOnlyBar('), isTrue);
-      expect(s.contains('ExploreOnly.setMode(uid, value)'), isTrue);
+      expect(s.contains('DmBlockedSelfBar('), isTrue);
+      expect(s.contains('DmBlock.unlockAndNotify'), isTrue);
+      expect(s.contains('ExploreOnlyBar('), isFalse);
+      expect(s.contains('ExploreOnly.setMode(uid, value)'), isFalse);
       expect(s.contains("t.get('show_people_near_me')"), isFalse);
       final e = _src('lib/services/explore_only.dart');
       expect(e.contains('PresenceService.instance.stop()'), isTrue);
@@ -219,8 +231,9 @@ void main() {
       Future<void> maybeShow(BuildContext ctx) async {
         if (!WelcomeChoice.needsChoice(doc)) return;
         shows++;
-        await WelcomeChoiceDialog.show(ctx, onChoose: (explore) async {
-          doc[ExploreOnly.field] = explore;
+        await WelcomeChoiceDialog.show(ctx, onChoose: (blockDms) async {
+          doc[ExploreOnly.field] = false;
+          doc[DmBlock.field] = blockDms;
           doc[WelcomeChoice.field] = true;
         });
       }
@@ -238,7 +251,8 @@ void main() {
       await tester.tap(find.byKey(const Key('welcome_explore_only')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('welcome_choice_dialog')), findsNothing);
-      expect(doc['exploreOnly'], isTrue);
+      expect(doc['exploreOnly'], isFalse);
+      expect(doc['dmBlocked'], isTrue);
       await tester.tap(find.text('HOME'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('welcome_choice_dialog')), findsNothing);
@@ -254,7 +268,9 @@ void main() {
       expect(s.contains('WelcomeChoice.complete'), isTrue);
       expect(
           _src('lib/services/welcome_choice.dart')
-              .contains('ExploreOnly.setMode'),
+              .contains('ExploreOnly.setMode(uid, false)'),
+          isTrue);
+      expect(_src('lib/services/welcome_choice.dart').contains('DmBlock.save'),
           isTrue);
     });
   });
@@ -357,21 +373,32 @@ void main() {
       await tester.tap(find.byKey(const Key('profile_photo_pick')));
       expect(picked, 1);
     });
-    test('cadastro bloqueia sem foto; gates mandam conta antiga sem foto', () {
+    test(
+        'cadastro curto pede foto e nome depois da cidade; Completar perfil não pede de novo se já preenchidos',
+        () {
       final e = _src('lib/pages/edit_profile_page.dart');
       expect(e.contains('ProfilePhotoPicker('), isTrue);
+      expect(e.contains('profile_photo_required'), isTrue);
+      expect(_src('lib/pages/splash_page.dart'), contains('SignupCityPage'));
+      expect(_src('lib/pages/auth_gate.dart'), contains('SignupCityPage'));
       expect(
-          e.contains("_err = AppTexts.current.get('profile_photo_required')"),
-          isTrue);
+          _src('lib/pages/splash_page.dart'), contains('SignupPhotoNamePage'));
+      expect(_src('lib/pages/auth_gate.dart'), contains('SignupPhotoNamePage'));
       expect(
-          _src('lib/pages/splash_page.dart')
-              .contains('ProfilePhoto.needsPhoto'),
-          isTrue);
+        _src('lib/pages/require_profile_completion_page.dart'),
+        contains('profile_photo_required'),
+      );
       expect(
-          _src('lib/pages/auth_gate.dart').contains('ProfilePhoto.needsPhoto'),
-          isTrue);
+        _src('lib/pages/require_profile_completion_page.dart'),
+        contains('ProfileCompletion.missingPhoto'),
+      );
+      expect(
+        _src('lib/pages/require_profile_completion_page.dart'),
+        contains('ProfileCompletion.hasName'),
+      );
       for (final code in ['pt-BR', 'en', 'es', 'fr']) {
         expect(_load(code)['profile_photo_required'], isNotNull, reason: code);
+        expect(_load(code)['signup_photo_name_title'], isNotNull, reason: code);
       }
     });
   });
@@ -709,7 +736,7 @@ void main() {
             ]),
           ),
         ]),
-        bottomNavigationBar: ExploreOnlyBar(value: true, onChanged: (_) {}),
+        bottomNavigationBar: DmBlockedSelfBar(onUnlock: () {}),
       )));
       await _shot(tester, '13_pessoas_switch');
     });

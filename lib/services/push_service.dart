@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:crypto/crypto.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
@@ -19,6 +20,7 @@ import '../pages/group_info_page.dart';
 import '../pages/chat_page.dart';
 import '../pages/public_profile_page.dart';
 import '../pages/event_detail_page.dart';
+import '../pages/require_profile_completion_page.dart';
 import '../features/locais/data/place_repository.dart';
 import '../features/locais/locais_feature_flag.dart';
 import '../features/locais/ui/locais_detail_page.dart';
@@ -28,6 +30,7 @@ import 'app_notification_state.dart';
 import 'block_service.dart';
 import 'block_visibility.dart';
 import 'push_open_logic.dart';
+import 'profile_action_gate.dart';
 import 'push_token_sync.dart';
 import '../l10n/app_texts.dart';
 
@@ -1118,6 +1121,35 @@ class PushService {
           conversationId: target.conversationId,
           otherUid: target.otherUid,
           otherName: otherName,
+        ),
+      );
+    }
+
+    if (target.kind == PushOpenKind.signupReminder) {
+      final live = navKey.currentState;
+      if (live == null) return false;
+      try {
+        final uid = FirebaseAuth.instance.currentUser?.uid;
+        if (uid != null) {
+          final snap = await FirebaseFirestore.instance
+              .collection('users')
+              .doc(uid)
+              .get();
+          if (ProfileActionGate.isReady(snap.data())) {
+            _showShell(live, target.shellIndex);
+            return true;
+          }
+        }
+      } catch (_) {}
+      final again = navKey.currentState;
+      if (again == null) return false;
+      return _pushOverShell(
+        nav: again,
+        shellIndex: target.shellIndex,
+        page: const RequireProfileCompletionPage(
+          allowPop: true,
+          titleKey: 'profile_needed_for_dm_title',
+          bodyKey: 'profile_needed_for_dm_body',
         ),
       );
     }

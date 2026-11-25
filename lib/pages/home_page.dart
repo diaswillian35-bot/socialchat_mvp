@@ -13,7 +13,7 @@ import 'login_page.dart';
 import 'premium_page.dart';
 import 'menu_page.dart';
 import 'language_page.dart';
-import 'edit_profile_page.dart';
+import 'signup_city_page.dart';
 import '../l10n/app_texts.dart';
 
 import 'package:socialchat_mvp/pages/notifications_page.dart';
@@ -481,7 +481,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             if (!mounted) return;
             Navigator.pushReplacement(
               context,
-              MaterialPageRoute(builder: (_) => const EditProfilePage(blocking: true)),
+              MaterialPageRoute(builder: (_) => const SignupCityPage()),
             );
           });
           return const Scaffold(

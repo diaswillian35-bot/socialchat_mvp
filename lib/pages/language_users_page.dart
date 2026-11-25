@@ -16,6 +16,7 @@ import '../services/presence_rtdb_config.dart';
 import '../widget/online_dot.dart';
 import '../widgets/blocked_uids_builder.dart';
 import '../widgets/international_premium_dialog.dart';
+import '../services/profile_action_gate.dart';
 
 
 class LanguageUsersPage extends StatelessWidget {
@@ -35,19 +36,19 @@ class LanguageUsersPage extends StatelessWidget {
   String get _myUid => FirebaseAuth.instance.currentUser!.uid;
 
 
-  // ====== mantém a lógica de conversa (pairKey) ======
-  String _pairKey(String a, String b) {
-    final list = [a, b]..sort();
-    return '${list[0]}_${list[1]}';
-  }
-
-
   Future<void> _openChatWithUser(
     BuildContext context, {
     required Map<String, dynamic> otherData,
     required String otherUid,
     required String otherName,
   }) async {
+    if (!await ProfileActionGate.ensure(
+      context,
+      kind: ProfileActionKind.dm,
+    )) {
+      return;
+    }
+    if (!context.mounted) return;
     if (!await BlockService.allowOpenPeer(otherUid)) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -140,27 +141,7 @@ class LanguageUsersPage extends StatelessWidget {
 
 
   Future<String> _getOrCreateConversation(String otherUid) async {
-    final db = FirebaseFirestore.instance;
-    final key = _pairKey(_myUid, otherUid);
-    final ref = db.collection('conversations').doc(key);
-
-
-    final snap = await ref.get();
-    if (!snap.exists) {
-      await ref.set({
-        'participants': [_myUid, otherUid],
-        'pairKey': key,
-        'createdAt': FieldValue.serverTimestamp(),
-        'updatedAt': FieldValue.serverTimestamp(),
-        'lastMessage': '',
-        'lastMessageAt': FieldValue.serverTimestamp(),
-        'unread': {
-          _myUid: 0,
-          otherUid: 0,
-        },
-      }, SetOptions(merge: true));
-    }
-    return ref.id;
+    return InternationalChatService.getOrCreateConversation(_myUid, otherUid);
   }
 
 

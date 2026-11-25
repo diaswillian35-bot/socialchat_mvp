@@ -6,8 +6,8 @@ import 'email_verification_page.dart';
 
 import 'main_shell_page.dart'; // contém MainShell (mantido)
 import 'login_page.dart';
-import 'edit_profile_page.dart';
-import 'require_profile_completion_page.dart';
+import 'signup_city_page.dart';
+import 'signup_photo_name_page.dart';
 import 'auth_gate.dart';
 import 'age_verification_page.dart';
 import '../services/age_verification.dart';
@@ -63,31 +63,20 @@ class _SplashPageState extends State<SplashPage> {
 
       final data = doc.data() ?? {};
 
-      if (!AgeVerification.isVerified(data)) {
+      final step = ProfileAccessGate.next(
+        ageVerified: AgeVerification.isVerified(data),
+        data: data,
+      );
+      if (step == ProfileAccessStep.age) {
         _replace(const AgeVerificationPage());
         return;
       }
-
-      // Se ainda não travou país / não definiu homeCountryCode
-      final home =
-          (data['homeCountryCode'] ?? '').toString().trim().toLowerCase();
-      final locked = (data['countryLocked'] == true);
-
-      if (!doc.exists || home.isEmpty || !locked) {
-        _replace(const EditProfilePage(blocking: true));
+      if (step == ProfileAccessStep.citySetup) {
+        _replace(const SignupCityPage());
         return;
       }
-
-      final step = ProfileAccessGate.next(
-        ageVerified: true,
-        data: data,
-      );
-      if (step == ProfileAccessStep.initialCompletion) {
-        _replace(const EditProfilePage(blocking: true));
-        return;
-      }
-      if (step == ProfileAccessStep.repairCompletion) {
-        _replace(const RequireProfileCompletionPage());
+      if (step == ProfileAccessStep.photoNameSetup) {
+        _replace(const SignupPhotoNamePage());
         return;
       }
 
@@ -102,10 +91,7 @@ class _SplashPageState extends State<SplashPage> {
     if (!mounted || _navigated) return;
     _navigated = true;
 
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => page),
-    );
+    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => page));
   }
 
   @override
@@ -130,9 +116,7 @@ class _SplashPageState extends State<SplashPage> {
                 height: 22,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation(
-                    Color(0xFF313A5F),
-                  ),
+                  valueColor: AlwaysStoppedAnimation(Color(0xFF313A5F)),
                 ),
               ),
             ],

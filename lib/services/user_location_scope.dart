@@ -1,6 +1,7 @@
 import 'group_geo.dart';
 import 'people_browse_grouping.dart';
 import 'brazil_states.dart';
+import 'profile_completion.dart';
 import '../utils/user_search_normalize.dart';
 
 /// Escopo de descoberta de pessoas por cidade e raio geográfico.
@@ -19,9 +20,7 @@ class UserLocationScope {
   static const double sameCityMaxDistanceKm = 25;
 
   /// Coordenadas canônicas do centro da cidade (nunca GPS residencial).
-  static GroupLatLng? resolveCanonicalCoords(
-    Map<String, dynamic>? data,
-  ) {
+  static GroupLatLng? resolveCanonicalCoords(Map<String, dynamic>? data) {
     if (data == null) return null;
     final lat = _asNum(data['cityLat'] ?? data['lat']);
     final lng = _asNum(data['cityLng'] ?? data['lng']);
@@ -84,10 +83,16 @@ class UserLocationScope {
   }
 
   /// Pode aparecer em Home / Ver todos / descoberta.
+  /// Cidade sozinha não basta: exige idade verificada, perfil completo
+  /// (flag + foto/bio/interesse) e localização canônica.
   static bool isDiscoverableProfile(Map<String, dynamic>? data) {
     // Modo "Só explorar": fora de Conheça Pessoas / perto / novos na cidade.
     if (data != null && data['exploreOnly'] == true) return false;
     if (data != null && data['hiddenFromLists'] == true) return false;
+    if (data == null) return false;
+    if (data['ageVerificationStatus'] != 'verified') return false;
+    if (data['profileComplete'] != true) return false;
+    if (!ProfileCompletion.isComplete(data)) return false;
     return hasCompleteProfileLocation(data);
   }
 
@@ -112,7 +117,9 @@ class UserLocationScope {
     Map<String, dynamic> viewer,
     Map<String, dynamic> other,
   ) {
-    if (!isDiscoverableProfile(viewer) || !isDiscoverableProfile(other)) {
+    // O visitante incompleto ainda vê os outros; só o anunciado precisa
+    // de perfil completo. A localização do visitante continua obrigatória.
+    if (!hasCompleteProfileLocation(viewer) || !isDiscoverableProfile(other)) {
       return false;
     }
     final c1 = countryCodeFromUserData(viewer);
@@ -135,7 +142,7 @@ class UserLocationScope {
     Map<String, dynamic> other, {
     double radiusKm = regionRadiusKm,
   }) {
-    if (!isDiscoverableProfile(viewer) || !isDiscoverableProfile(other)) {
+    if (!hasCompleteProfileLocation(viewer) || !isDiscoverableProfile(other)) {
       return false;
     }
     final c1 = countryCodeFromUserData(viewer);

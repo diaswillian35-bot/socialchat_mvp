@@ -44,6 +44,41 @@ class DmBlock {
         .set(patch, SetOptions(merge: true));
   }
 
+  /// Desliga o bloqueio com o mesmo [save] do switch do Menu.
+  /// Se [allowExisting] for omitido, mantém o valor já gravado.
+  static Future<void> unlock(String uid, {bool? allowExisting}) async {
+    var keep = allowExisting;
+    if (keep == null) {
+      try {
+        final data = (await FirebaseFirestore.instance
+                .collection('users')
+                .doc(uid)
+                .get())
+            .data();
+        keep = data?[allowExistingField] == true;
+      } catch (_) {
+        keep = false;
+      }
+    }
+    await save(uid, blocked: false, allowExisting: keep);
+  }
+
+  /// Desbloqueia e mostra o aviso de sucesso do Menu.
+  static Future<bool> unlockAndNotify(BuildContext context) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    if (uid.isEmpty) return false;
+    try {
+      await unlock(uid);
+    } catch (_) {
+      if (context.mounted) showNotice(context, key: 'save_error');
+      return false;
+    }
+    if (context.mounted) {
+      showNotice(context, key: 'menu_block_dms_now_off');
+    }
+    return true;
+  }
+
   /// Mesmo padrão de ExploreOnly.blocksNewChat (conversa nova): SnackBar e
   /// true se a outra pessoa ou eu bloqueamos PV. Lê users/ (fonte das regras).
   static Future<bool> blocksNewChat(
@@ -66,7 +101,9 @@ class DmBlock {
       return false;
     }
     if (!selfBlocked) return false;
-    if (context.mounted) showNotice(context, key: 'dm_blocked_self_hint');
+    if (context.mounted) {
+      showNotice(context, key: 'dm_blocked_self_hint', offerUnlock: true);
+    }
     return true;
   }
 
@@ -95,11 +132,24 @@ class DmBlock {
   }
 
   static void showNotice(BuildContext context,
-      {String key = 'dm_blocked_no_chat'}) {
+      {String key = 'dm_blocked_no_chat', bool offerUnlock = false}) {
+    final t = AppTexts.current;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(content: Text(AppTexts.current.get(key))),
+        SnackBar(
+          content: Text(t.get(key)),
+          action: offerUnlock
+              ? SnackBarAction(
+                  key: const Key('dm_blocked_unlock'),
+                  label: t.get('dm_blocked_unlock'),
+                  textColor: Colors.white,
+                  onPressed: () {
+                    unlockAndNotify(context);
+                  },
+                )
+              : null,
+        ),
       );
   }
 }

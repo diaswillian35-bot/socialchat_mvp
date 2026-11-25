@@ -60,6 +60,7 @@ class _LoginPageState extends State<LoginPage> {
   bool _rememberMe = true;
   DateTime? _signupBirthDate;
   bool _termsAccepted = false;
+  bool _showInviteField = false;
   String _loadedLocaleCode = '';
 
   static const String _testEmail = 'diaswillian35@gmail.com';
@@ -104,8 +105,9 @@ class _LoginPageState extends State<LoginPage> {
             ),
           ],
         ),
-        backgroundColor:
-            success ? const Color(0xFF16A34A) : const Color(0xFF313A5F),
+        backgroundColor: success
+            ? const Color(0xFF16A34A)
+            : const Color(0xFF313A5F),
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.all(16),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -603,8 +605,9 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     final t = AppTexts.current;
-    final title =
-        _isLogin ? t.get('login_title') : t.get('create_account_title');
+    final title = _isLogin
+        ? t.get('login_title')
+        : t.get('create_account_title');
 
     return Scaffold(
       resizeToAvoidBottomInset: true,
@@ -663,8 +666,9 @@ class _LoginPageState extends State<LoginPage> {
                     controller: _passC,
                     textCapitalization: RemdyKeyboardCaps.none,
                     obscureText: _hidePass,
-                    textInputAction:
-                        _isLogin ? TextInputAction.done : TextInputAction.next,
+                    textInputAction: _isLogin
+                        ? TextInputAction.done
+                        : TextInputAction.next,
                     onSubmitted: (_) {
                       if (_isLogin) dismissAppKeyboard();
                     },
@@ -710,12 +714,12 @@ class _LoginPageState extends State<LoginPage> {
                                 context: context,
                                 initialDate:
                                     AgeVerification.latestEligibleBirthDate(
-                                  now,
-                                ),
+                                      now,
+                                    ),
                                 firstDate:
                                     AgeVerification.earliestAllowedBirthDate(
-                                  now,
-                                ),
+                                      now,
+                                    ),
                                 lastDate: now,
                                 helpText: t.get('age_birth_date'),
                               );
@@ -742,29 +746,47 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ],
                   const SizedBox(height: 12),
-                  TextField(
-                    controller: _inviteCodeC,
-                    textCapitalization: RemdyKeyboardCaps.none,
-                    keyboardType: TextInputType.text,
-                    textInputAction: TextInputAction.done,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    onSubmitted: (_) => _acceptInviteField(announceSaved: true),
-                    decoration: InputDecoration(
-                      labelText: t.get('have_invite_code'),
-                      hintText: t.get('have_invite_code_hint'),
-                      border: const OutlineInputBorder(),
+                  if (!_showInviteField)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        key: const Key('have_invite_link'),
+                        onPressed: _loading
+                            ? null
+                            : () => setState(() => _showInviteField = true),
+                        child: Text(
+                          t.get('have_invite'),
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    )
+                  else ...[
+                    TextField(
+                      controller: _inviteCodeC,
+                      textCapitalization: RemdyKeyboardCaps.none,
+                      keyboardType: TextInputType.text,
+                      textInputAction: TextInputAction.done,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      onSubmitted: (_) =>
+                          _acceptInviteField(announceSaved: true),
+                      decoration: InputDecoration(
+                        labelText: t.get('have_invite_code'),
+                        hintText: t.get('have_invite_code_hint'),
+                        border: const OutlineInputBorder(),
+                      ),
                     ),
-                  ),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: _loading
-                          ? null
-                          : () => _acceptInviteField(announceSaved: true),
-                      child: Text(t.get('group_join_group')),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        key: const Key('have_invite_join'),
+                        onPressed: _loading
+                            ? null
+                            : () => _acceptInviteField(announceSaved: true),
+                        child: Text(t.get('group_join_group')),
+                      ),
                     ),
-                  ),
+                  ],
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
                     value: _termsAccepted,

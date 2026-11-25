@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -5,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_texts.dart';
 import '../services/age_verification.dart';
 import '../services/age_verification_service.dart';
+import '../services/push_after_age.dart';
 import 'privacy_page.dart';
 import 'splash_page.dart';
 import 'terms_page.dart';
@@ -57,6 +60,9 @@ class _AgeVerificationPageState extends State<AgeVerificationPage> {
     });
     try {
       await AgeVerificationService.confirm(dateOfBirth: birth);
+      // b60: idade gravada no servidor; registra o push já aqui para quem
+      // parar no Completar perfil também receber lembretes.
+      unawaited(PushAfterAge.ensureForCurrentUser());
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(
         context,

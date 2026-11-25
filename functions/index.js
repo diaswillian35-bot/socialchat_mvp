@@ -5313,6 +5313,8 @@ exports.createEvent = socialOnCall({ region: "us-central1" }, async (request) =>
       if (userData.isBanned === true || isAccountDisabledData(userData)) {
         throw httpsError("permission-denied", "Account is banned.");
       }
+      const { assertProfileCompleteData } = require("./profile_complete_guard");
+      assertProfileCompleteData(userData, { httpsError });
 
       const eventRef = db.collection("events").doc();
       const payload = {
@@ -6539,6 +6541,7 @@ exports.onPlaceDescriptionApproved = onDocumentWritten(
 // Public place pages (read-only SSR). Deploy only the named functions.
 exports.renderPublicPlacePage = require('./public_places').renderPublicPlacePage;
 exports.renderPlacesSitemap = require('./public_places').renderPlacesSitemap;
+exports.renderPublicGroupPage = require('./public_groups').renderPublicGroupPage;
 
 // Salas de áudio ao vivo nos grupos (build 42, teste). Sem gravação.
 exports.audioRoomAction = require("./audio_room").audioRoomAction;
@@ -6595,5 +6598,133 @@ exports.onAudioRoomOpened = onDocumentCreated(
         data: { type: "audio_room_live", groupId, roomId },
       });
     }
+  },
+);
+
+// ---------------- Lembrete de cadastro incompleto (b60) ----------------
+// Push 1x/hora para quem passou da idade 18+ e não terminou o Completar
+// perfil. Máx. 2 lembretes (24h e +72h), contas ≤ 30 dias, 10h–20h locais.
+// Ao tocar, o app abre e o gate leva direto ao Completar perfil.
+const signupReminder = require("./signup_reminder_logic");
+const { onSchedule: onScheduleSignup } = require("firebase-functions/v2/scheduler");
+
+async function runSignupReminders({ nowMs = Date.now(), dryRun = false } = {}) {
+  const db = admin.firestore();
+  const { fromMs, toMs } = signupReminder.queryWindow(nowMs);
+  // Range de campo único (índice automático): sem varrer a coleção toda.
+  const snap = await db.collection("users")
+    .where("ageVerifiedAt", ">=", admin.firestore.Timestamp.fromMillis(fromMs))
+    .where("ageVerifiedAt", "<=", admin.firestore.Timestamp.fromMillis(toMs))
+    .orderBy("ageVerifiedAt", "asc")
+    .limit(signupReminder.SCAN_LIMIT)
+    .get();
+
+  const pre = snap.docs.filter((doc) => {
+    const d = doc.data() || {};
+    return d.profileComplete !== true;
+  });
+
+  const authById = new Map();
+  for (let i = 0; i < pre.length; i += 100) {
+    const chunk = pre.slice(i, i + 100).map((doc) => ({ uid: doc.id }));
+    try {
+      const res = await admin.auth().getUsers(chunk);
+      for (const u of res.users) {
+        authById.set(u.uid, {
+          exists: true,
+          disabled: u.disabled === true,
+          createdAtMs: Date.parse(u.metadata.creationTime),
+        });
+      }
+      for (const nf of res.notFound) {
+        if (nf && nf.uid) authById.set(nf.uid, { exists: false });
+      }
+    } catch (e) {
+      console.warn(JSON.stringify({
+        tag: "signup_reminder",
+        action: "auth_lookup_error",
+        message: (e && e.message) || "unknown",
+      }));
+    }
+  }
+
+  const candidates = pre.map((doc) => ({
+    uid: doc.id,
+    data: doc.data() || {},
+    auth: authById.get(doc.id) || {},
+  }));
+  const { selected, skipped, capped } = signupReminder.selectBatch(
+    candidates,
+    nowMs,
+    signupReminder.BATCH_LIMIT,
+  );
+
+  let sent = 0;
+  let noDelivery = 0;
+  if (!dryRun) {
+    const byUid = new Map(candidates.map((c) => [c.uid, c.data]));
+    for (const uid of selected) {
+      const text = signupReminder.reminderText(byUid.get(uid));
+      let ok = false;
+      try {
+        const res = await sendPushToUids({
+          uids: [uid],
+          title: text.title,
+          body: text.body,
+          prefKey: "signup_reminder",
+          data: { type: "signup_reminder" },
+          localize: (userData) => {
+            const lt = signupReminder.reminderText(userData);
+            return { title: lt.title, body: lt.body };
+          },
+        });
+        ok = (res && res.successCount > 0) === true;
+      } catch (e) {
+        console.warn(JSON.stringify({
+          tag: "signup_reminder",
+          action: "send_error",
+          uid,
+          message: (e && e.message) || "unknown",
+        }));
+      }
+      if (!ok) {
+        noDelivery += 1;
+        continue;
+      }
+      sent += 1;
+      await db.collection("users").doc(uid).set({
+        signupReminderCount: admin.firestore.FieldValue.increment(1),
+        signupReminderLastAt: admin.firestore.FieldValue.serverTimestamp(),
+      }, { merge: true });
+    }
+  }
+
+  const summary = {
+    tag: "signup_reminder",
+    dryRun,
+    scanned: snap.size,
+    incomplete: pre.length,
+    selected: selected.length,
+    capped,
+    sent,
+    noDelivery,
+    skipped,
+  };
+  console.log(JSON.stringify(summary));
+  return summary;
+}
+
+exports.sendSignupReminders = onScheduleSignup(
+  {
+    schedule: "every 60 minutes",
+    region: "us-central1",
+    timeZone: "Etc/UTC",
+    timeoutSeconds: 300,
+    memory: "256MiB",
+    maxInstances: 1,
+    retryCount: 0,
+  },
+  async () => {
+    await runSignupReminders();
   },
 );

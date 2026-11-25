@@ -80,3 +80,22 @@ test("isVisibleActive: hideInCity ausente/false visível; true esconde; nearbyEn
   assert.ok(!L.isVisibleActive({ ...base, hiddenFromLists: true }));
   assert.ok(!L.isVisibleActive({ ...base, isBanned: true }));
 });
+
+test("gravação só de foto e nome no publicUsers não dispara push de interesses", () => {
+  const before = { cityName: "Curitiba", countryCode: "br" };
+  const after = {
+    cityName: "Curitiba",
+    countryCode: "br",
+    photoUrl: "https://example.com/p.jpg",
+    profilePhotoUrl: "https://example.com/p.jpg",
+    name: "Ana Silva",
+    nameSearch: "ana silva",
+  };
+  assert.ok(!L.shouldTrigger(before, after));
+  assert.ok(!L.shouldTrigger(after, {
+    ...after,
+    photoUrl: "https://example.com/q.jpg",
+    name: "Ana",
+  }));
+  assert.ok(!L.isVisibleActive({ ...after, profileComplete: false }));
+});

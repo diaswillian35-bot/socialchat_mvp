@@ -11,10 +11,7 @@ void main() {
         InternationalCountryCodes.resolve({'homeCountryCode': 'BR'}),
         'br',
       );
-      expect(
-        InternationalCountryCodes.resolve({'country': 'Brazil'}),
-        'br',
-      );
+      expect(InternationalCountryCodes.resolve({'country': 'Brazil'}), 'br');
       expect(InternationalCountryCodes.resolve({'country': 'Canadá'}), 'ca');
       expect(InternationalCountryCodes.resolve({'homeCountryCode': 'xx'}), '');
     });
@@ -44,10 +41,9 @@ void main() {
         DmCountryRelation.international,
       );
       expect(
-        InternationalChatService.dmCountryRelation(
-          {'homeCountryCode': 'br'},
-          {},
-        ),
+        InternationalChatService.dmCountryRelation({
+          'homeCountryCode': 'br',
+        }, {}),
         DmCountryRelation.unknown,
       );
       expect(
@@ -89,27 +85,29 @@ void main() {
       );
     });
 
-    test('canSendMessage international blocked even with premium in free launch',
-        () {
-      expect(
-        InternationalChatService.canSendMessage(
-          senderData: {'countryCode': 'br', 'isPremium': true},
-          recipientData: {'countryCode': 'ca'},
-        ),
-        true,
-      );
-      expect(
-        InternationalChatService.canSendMessage(
-          senderData: {
-            'homeCountryCode': 'br',
-            'isMaster': true,
-            'premiumUntil': DateTime.now().add(const Duration(days: 30)),
-          },
-          recipientData: {'homeCountryCode': 'ca'},
-        ),
-        true,
-      );
-    });
+    test(
+      'canSendMessage international blocked even with premium in free launch',
+      () {
+        expect(
+          InternationalChatService.canSendMessage(
+            senderData: {'countryCode': 'br', 'isPremium': true},
+            recipientData: {'countryCode': 'ca'},
+          ),
+          true,
+        );
+        expect(
+          InternationalChatService.canSendMessage(
+            senderData: {
+              'homeCountryCode': 'br',
+              'isMaster': true,
+              'premiumUntil': DateTime.now().add(const Duration(days: 30)),
+            },
+            recipientData: {'homeCountryCode': 'ca'},
+          ),
+          true,
+        );
+      },
+    );
   });
 
   group('DmReplyQuota.countCodePoints', () {
@@ -161,6 +159,119 @@ void main() {
         ),
         isFalse,
       );
+    });
+  });
+
+  group('selectPreferredConversationId', () {
+    final det = 'aaa_bbb';
+    final older = DateTime.utc(2026, 2, 15, 23, 56);
+    final newer = DateTime.utc(2026, 11, 15, 2, 44);
+
+    test('empty matches returns null', () {
+      expect(
+        InternationalChatService.selectPreferredConversationId(
+          deterministicId: det,
+          matches: const [],
+        ),
+        isNull,
+      );
+    });
+
+    test('single match is returned even if not deterministic', () {
+      expect(
+        InternationalChatService.selectPreferredConversationId(
+          deterministicId: det,
+          matches: const [ConversationMatch(id: 'legacyRandomId')],
+        ),
+        'legacyRandomId',
+      );
+    });
+
+    test('later lastMessageAt wins over deterministic id', () {
+      expect(
+        InternationalChatService.selectPreferredConversationId(
+          deterministicId: det,
+          matches: [
+            ConversationMatch(id: det, lastMessageAt: older, updatedAt: older),
+            ConversationMatch(
+              id: 'legacyRandomId',
+              lastMessageAt: newer,
+              updatedAt: newer,
+            ),
+          ],
+        ),
+        'legacyRandomId',
+      );
+    });
+
+    test('falls back to updatedAt when lastMessageAt is missing', () {
+      expect(
+        InternationalChatService.selectPreferredConversationId(
+          deterministicId: det,
+          matches: [
+            ConversationMatch(id: det, updatedAt: older),
+            ConversationMatch(id: 'legacyRandomId', updatedAt: newer),
+          ],
+        ),
+        'legacyRandomId',
+      );
+    });
+
+    test('lastMessageAt is preferred over updatedAt of the other doc', () {
+      expect(
+        InternationalChatService.selectPreferredConversationId(
+          deterministicId: det,
+          matches: [
+            ConversationMatch(id: det, lastMessageAt: newer, updatedAt: older),
+            ConversationMatch(id: 'legacyRandomId', updatedAt: newer),
+          ],
+        ),
+        det,
+      );
+    });
+
+    test('tied or missing times fall back to deterministic id', () {
+      expect(
+        InternationalChatService.selectPreferredConversationId(
+          deterministicId: det,
+          matches: [
+            const ConversationMatch(id: 'legacyRandomId'),
+            ConversationMatch(id: det),
+          ],
+        ),
+        det,
+      );
+      expect(
+        InternationalChatService.selectPreferredConversationId(
+          deterministicId: det,
+          matches: [
+            ConversationMatch(id: 'legacyRandomId', lastMessageAt: newer),
+            ConversationMatch(id: det, lastMessageAt: newer, updatedAt: newer),
+          ],
+        ),
+        det,
+      );
+    });
+
+    test('duplicate ids are ignored once', () {
+      expect(
+        InternationalChatService.selectPreferredConversationId(
+          deterministicId: det,
+          matches: [
+            ConversationMatch(id: det, lastMessageAt: newer),
+            ConversationMatch(id: det, lastMessageAt: older),
+          ],
+        ),
+        det,
+      );
+    });
+  });
+
+  group('pairKey sorting', () {
+    test('pairKey and sortedPairKey are canonical uid_uid', () {
+      expect(InternationalChatService.pairKey('b', 'a'), 'a_b');
+      expect(InternationalChatService.sortedPairKey('  b ', 'a'), 'a_b');
+      expect(InternationalChatService.pairKey('gowg8', 'DaBK'), 'DaBK_gowg8');
     });
   });
 }

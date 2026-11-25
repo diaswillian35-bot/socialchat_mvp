@@ -455,6 +455,20 @@ const TEXTS = Object.freeze({
     "es": "No se pudo generar el código. Inténtalo de nuevo.",
     "fr": "Impossible de créer le code. Réessayez.",
   }),
+  "push_signup_reminder_title": Object.freeze({
+    "pt-BR": "Falta pouco!",
+    "pt-PT": "Está quase!",
+    "en": "Almost there!",
+    "es": "¡Ya casi!",
+    "fr": "Vous y êtes presque !",
+  }),
+  "push_signup_reminder_body": Object.freeze({
+    "pt-BR": "Complete seu perfil (foto, bio e interesses) para conversar no privado e aparecer para outras pessoas.",
+    "pt-PT": "Conclua o seu perfil (foto, bio e interesses) para conversar no privado e aparecer às outras pessoas.",
+    "en": "Complete your profile (photo, bio and interests) to chat privately and appear to other people.",
+    "es": "Completa tu perfil (foto, bio e intereses) para chatear en privado y aparecer ante otras personas.",
+    "fr": "Complétez votre profil (photo, bio et centres d’intérêt) pour discuter en privé et apparaître auprès des autres.",
+  }),
 });
 
 const KEYS = Object.freeze(Object.keys(TEXTS));

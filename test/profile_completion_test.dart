@@ -8,15 +8,20 @@ Map<String, dynamic> complete({
   bool profileComplete = true,
   bool country = true,
   bool language = true,
+  bool name = true,
 }) =>
     {
       'profileComplete': profileComplete,
       if (photo) 'photoUrl': 'https://example.com/p.jpg',
       if (bio) 'about': 'Olá, eu moro no Paraná.',
       if (interest) 'interests': ['music', 'tech'],
+      if (name) 'name': 'Maria Silva',
       if (country) ...{
         'homeCountryCode': 'br',
         'countryLocked': true,
+        'cityName': 'Curitiba',
+        'cityLat': -25.4284,
+        'cityLng': -49.2733,
       },
       if (language) 'languages': 'Português',
     };
@@ -51,8 +56,15 @@ void main() {
       expect(ProfileCompletion.hasBio({'about': '  oi  '}), isTrue);
       expect(ProfileCompletion.hasBio({'about': '   '}), isFalse);
       expect(ProfileCompletion.hasBio({}), isFalse);
-      expect(ProfileCompletion.hasInterest({'interests': ['music']}), isTrue);
-      expect(ProfileCompletion.hasInterest({'interests': ['nao-existe']}),
+      expect(
+          ProfileCompletion.hasInterest({
+            'interests': ['music']
+          }),
+          isTrue);
+      expect(
+          ProfileCompletion.hasInterest({
+            'interests': ['nao-existe']
+          }),
           isFalse);
       expect(ProfileCompletion.hasInterest({'interests': []}), isFalse);
     });
@@ -64,7 +76,8 @@ void main() {
     });
 
     test('conta nova (!profileComplete) vai para Completar perfil', () {
-      final data = complete(profileComplete: false, photo: false, bio: false, interest: false);
+      final data = complete(
+          profileComplete: false, photo: false, bio: false, interest: false);
       expect(ProfileCompletion.needsInitialCompletion(data), isTrue);
       expect(ProfileCompletion.needsRepair(data), isFalse);
     });
@@ -175,65 +188,136 @@ void main() {
       );
     });
 
-    test('cadastro novo (e-mail/Google/Facebook) sem perfil completo', () {
-      for (final data in [
-        null,
-        complete(profileComplete: false),
-        {
-          'profileComplete': false,
-          'photoUrl': 'https://lh3.googleusercontent.com/a/x',
-        },
-        {
-          'profileComplete': false,
-          'photoUrl': 'https://graph.facebook.com/v/pic',
-        },
-      ]) {
-        expect(
-          ProfileAccessGate.next(ageVerified: true, data: data),
-          ProfileAccessStep.initialCompletion,
-        );
-      }
-    });
-
-    test('sem país travado vai para Completar perfil', () {
+    test('sem país ou cidade vai para a tela curta de cidade', () {
+      expect(
+        ProfileAccessGate.next(ageVerified: true, data: null),
+        ProfileAccessStep.citySetup,
+      );
       expect(
         ProfileAccessGate.next(
           ageVerified: true,
           data: complete()..['countryLocked'] = false,
         ),
-        ProfileAccessStep.initialCompletion,
+        ProfileAccessStep.citySetup,
       );
       expect(
         ProfileAccessGate.next(
           ageVerified: true,
           data: complete()..['homeCountryCode'] = '',
         ),
-        ProfileAccessStep.initialCompletion,
+        ProfileAccessStep.citySetup,
+      );
+      expect(
+        ProfileAccessGate.next(
+          ageVerified: true,
+          data: complete()..remove('cityName'),
+        ),
+        ProfileAccessStep.citySetup,
+      );
+      expect(
+        ProfileAccessGate.next(
+          ageVerified: true,
+          data: complete()
+            ..remove('cityLat')
+            ..remove('cityLng'),
+        ),
+        ProfileAccessStep.citySetup,
       );
     });
 
-    test('conta antiga sem foto, bio ou interesse vai para a tela nova', () {
+    test('idade + cidade sem foto ou nome vão para a tela de foto e nome', () {
       expect(
         ProfileAccessGate.next(
-            ageVerified: true, data: complete(photo: false)),
-        ProfileAccessStep.repairCompletion,
+          ageVerified: true,
+          data: complete(
+            profileComplete: false,
+            photo: false,
+            bio: false,
+            interest: false,
+            name: false,
+          ),
+        ),
+        ProfileAccessStep.photoNameSetup,
       );
       expect(
-        ProfileAccessGate.next(ageVerified: true, data: complete(bio: false)),
-        ProfileAccessStep.repairCompletion,
+        ProfileAccessGate.next(ageVerified: true, data: complete(photo: false)),
+        ProfileAccessStep.photoNameSetup,
       );
       expect(
-        ProfileAccessGate.next(
-            ageVerified: true, data: complete(interest: false)),
-        ProfileAccessStep.repairCompletion,
+        ProfileAccessGate.next(ageVerified: true, data: complete(name: false)),
+        ProfileAccessStep.photoNameSetup,
       );
     });
+
+    test(
+      'idade + cidade + foto + nome entram no app mesmo sem bio ou interesses',
+      () {
+        expect(
+          ProfileAccessGate.next(
+            ageVerified: true,
+            data: complete(
+              profileComplete: false,
+              bio: false,
+              interest: false,
+            ),
+          ),
+          ProfileAccessStep.ready,
+        );
+        expect(
+          ProfileAccessGate.next(ageVerified: true, data: complete(bio: false)),
+          ProfileAccessStep.ready,
+        );
+      },
+    );
 
     test('perfil pronto segue para a Home', () {
       expect(
         ProfileAccessGate.next(ageVerified: true, data: complete()),
         ProfileAccessStep.ready,
       );
+    });
+  });
+
+  group('espelho do reparo em publicUsers', () {
+    test('copia interests, about, foto e profileComplete; ignora o resto', () {
+      final payload = ProfileCompletion.repairPayload(
+        needPhoto: true,
+        photoUrl: 'https://example.com/p.jpg',
+        needBio: true,
+        about: 'Bio nova',
+        needInterest: true,
+        interests: ['football', 'movies', 'games', 'tech'],
+      );
+      payload['updatedAt'] = 'server-ts';
+      payload['email'] = 'secret@example.com';
+      payload['dateOfBirth'] = '1990-01-01';
+
+      final pub = ProfileCompletion.publicMirrorFromRepair(payload);
+      expect(
+        pub['interests'],
+        ['football', 'movies', 'games', 'tech'],
+      );
+      expect(pub['about'], 'Bio nova');
+      expect(pub['photoUrl'], 'https://example.com/p.jpg');
+      expect(pub['profilePhotoUrl'], 'https://example.com/p.jpg');
+      expect(pub['profileComplete'], isTrue);
+      expect(pub['updatedAt'], 'server-ts');
+      expect(pub.containsKey('email'), isFalse);
+      expect(pub.containsKey('dateOfBirth'), isFalse);
+    });
+
+    test('só espelha o que o reparo realmente grava (só interesses)', () {
+      final payload = ProfileCompletion.repairPayload(
+        needPhoto: false,
+        needBio: false,
+        needInterest: true,
+        interests: ['travel'],
+      );
+      final pub = ProfileCompletion.publicMirrorFromRepair(payload);
+      expect(pub['interests'], ['travel']);
+      expect(pub['profileComplete'], isTrue);
+      expect(pub.containsKey('about'), isFalse);
+      expect(pub.containsKey('photoUrl'), isFalse);
     });
   });
 }

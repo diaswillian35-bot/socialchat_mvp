@@ -10,6 +10,7 @@ import '../widgets/blocked_uids_builder.dart';
 import '../services/presence_session_state.dart';
 import '../services/presence_watch.dart';
 import '../services/report_category.dart';
+import '../features/locais/ui/place_photo_viewer.dart';
 
 class PublicProfilePage extends StatelessWidget {
   final String userUid;
@@ -306,16 +307,43 @@ class PublicProfilePage extends StatelessWidget {
                       children: [
                         Row(
                           children: [
-                            CircleAvatar(
-                              radius: 26, // 52 / 2
-                              backgroundColor: const Color(0xFFF1F5F9),
-                              backgroundImage: photoUrl.isNotEmpty
-                                  ? NetworkImage(photoUrl)
-                                  : null,
-                              child: photoUrl.isEmpty
-                                  ? const Icon(Icons.person,
-                                      color: Color(0xFF6B7280))
-                                  : null,
+                            InkWell(
+                              key: const Key('public_profile_photo'),
+                              onTap: photoUrl.isEmpty
+                                  ? null
+                                  : () {
+                                      final safe = placeSafeImageUrl(photoUrl);
+                                      if (safe == null) return;
+                                      showPlacePhotoViewer(
+                                        context,
+                                        photos: [
+                                          PlaceViewerPhoto(
+                                            url: safe,
+                                            label: name,
+                                          ),
+                                        ],
+                                        initialIndex: 0,
+                                        closeLabel: t.get('close'),
+                                      );
+                                    },
+                              customBorder: const CircleBorder(),
+                              child: Semantics(
+                                button: photoUrl.isNotEmpty,
+                                label: photoUrl.isEmpty
+                                    ? null
+                                    : t.get('tap_to_open'),
+                                child: CircleAvatar(
+                                  radius: 26, // 52 / 2
+                                  backgroundColor: const Color(0xFFF1F5F9),
+                                  backgroundImage: photoUrl.isNotEmpty
+                                      ? NetworkImage(photoUrl)
+                                      : null,
+                                  child: photoUrl.isEmpty
+                                      ? const Icon(Icons.person,
+                                          color: Color(0xFF6B7280))
+                                      : null,
+                                ),
+                              ),
                             ),
                             const SizedBox(width: 14),
                             Expanded(

@@ -1,4 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 import 'profile_about.dart';
+import 'profile_completed_at_policy.dart';
 import 'profile_photo.dart';
 import 'user_interests.dart';
 
@@ -42,9 +45,38 @@ class ProfileCompletion {
     return home.isEmpty || data['countryLocked'] != true;
   }
 
+  static bool hasName(Map<String, dynamic>? data) {
+    if (data == null) return false;
+    return (data['name'] ?? '').toString().trim().isNotEmpty;
+  }
+
+  static num? _asNum(dynamic raw) {
+    if (raw == null) return null;
+    if (raw is num) return raw;
+    return num.tryParse(raw.toString().trim());
+  }
+
+  /// Sem país travado, cidade ou lat/lng canônicos válidos.
+  /// Espelha a regra de [UserLocationScope.hasCompleteProfileLocation].
+  static bool needsCitySetup(Map<String, dynamic>? data) {
+    if (needsCountrySetup(data)) return true;
+    final city = (data!['cityName'] ?? '').toString().trim();
+    if (city.isEmpty) return true;
+    final lat = _asNum(data['cityLat'] ?? data['lat']);
+    final lng = _asNum(data['cityLng'] ?? data['lng']);
+    if (lat == null || lng == null) return true;
+    if (lat == 0 && lng == 0) return true;
+    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return true;
+    return false;
+  }
+
   static bool missingPhoto(Map<String, dynamic>? data) => !hasPhoto(data);
   static bool missingBio(Map<String, dynamic>? data) => !hasBio(data);
   static bool missingInterest(Map<String, dynamic>? data) => !hasInterest(data);
+
+  /// Depois da cidade: falta foto ou nome para entrar no app.
+  static bool needsPhotoNameSetup(Map<String, dynamic>? data) =>
+      !hasPhoto(data) || !hasName(data);
 
   /// Chave l10n do texto "Para continuar usando o Remdy…", conforme o que falta.
   static String bodyKey({
@@ -94,6 +126,8 @@ class ProfileCompletion {
     String about = '',
     required bool needInterest,
     List<String> interests = const [],
+    bool needName = false,
+    String name = '',
   }) {
     final out = <String, dynamic>{'profileComplete': true};
     if (needPhoto) {
@@ -107,12 +141,73 @@ class ProfileCompletion {
     if (needInterest) {
       out['interests'] = UserInterests.sanitize(interests);
     }
+    if (needName) {
+      out['name'] = name.trim();
+    }
     return out;
+  }
+
+  /// Campos do reparo que o Editar perfil / UserInterests.save já espelham
+  /// em publicUsers. Não inclui e-mail, data de nascimento nem flags privadas.
+  static const List<String> publicMirrorKeys = [
+    'interests',
+    'about',
+    'photoUrl',
+    'profilePhotoUrl',
+    'profileComplete',
+    'name',
+    'updatedAt',
+  ];
+
+  static Map<String, dynamic> publicMirrorFromRepair(
+    Map<String, dynamic> payload,
+  ) {
+    return {
+      for (final k in publicMirrorKeys)
+        if (payload.containsKey(k)) k: payload[k],
+    };
+  }
+
+  /// Grava o reparo em users e publicUsers no mesmo batch (merge).
+  static Future<void> persistRepair(
+    String uid,
+    Map<String, dynamic> payload, {
+    FirebaseFirestore? db,
+  }) async {
+    final fs = db ?? FirebaseFirestore.instance;
+    final data = Map<String, dynamic>.from(payload);
+    data['updatedAt'] = FieldValue.serverTimestamp();
+    final existing = (await fs.collection('users').doc(uid).get()).data() ?? {};
+    ProfileCompletedAtPolicy.applyFirstCompletionTimestamp(
+      payload: data,
+      existingUserData: existing,
+      serverTimestamp: data['updatedAt'] as FieldValue,
+    );
+    final public = publicMirrorFromRepair(data);
+    final batch = fs.batch();
+    batch.set(fs.collection('users').doc(uid), data, SetOptions(merge: true));
+    batch.set(
+      fs.collection('publicUsers').doc(uid),
+      public,
+      SetOptions(merge: true),
+    );
+    await batch.commit();
   }
 }
 
 /// Próxima tela depois da idade (AuthGate / Splash).
-enum ProfileAccessStep { age, initialCompletion, repairCompletion, ready }
+/// `initialCompletion` e `repairCompletion` ficam só por compatibilidade
+/// com testes antigos; o gate novo não os devolve. Bio e interesses não
+/// bloqueiam a entrada (vão no Completar perfil por ação). Foto e nome
+/// são pedidos logo depois da cidade, antes de entrar no app.
+enum ProfileAccessStep {
+  age,
+  citySetup,
+  photoNameSetup,
+  initialCompletion,
+  repairCompletion,
+  ready,
+}
 
 class ProfileAccessGate {
   ProfileAccessGate._();
@@ -122,12 +217,11 @@ class ProfileAccessGate {
     Map<String, dynamic>? data,
   }) {
     if (!ageVerified) return ProfileAccessStep.age;
-    if (ProfileCompletion.needsCountrySetup(data) ||
-        ProfileCompletion.needsInitialCompletion(data)) {
-      return ProfileAccessStep.initialCompletion;
+    if (ProfileCompletion.needsCitySetup(data)) {
+      return ProfileAccessStep.citySetup;
     }
-    if (ProfileCompletion.needsRepair(data)) {
-      return ProfileAccessStep.repairCompletion;
+    if (ProfileCompletion.needsPhotoNameSetup(data)) {
+      return ProfileAccessStep.photoNameSetup;
     }
     return ProfileAccessStep.ready;
   }

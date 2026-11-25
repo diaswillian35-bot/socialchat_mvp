@@ -53,6 +53,7 @@ import '../widgets/link_preview_card.dart';
 import '../services/message_link_utils.dart';
 import '../services/link_preview_service.dart';
 import '../widgets/international_premium_dialog.dart';
+import '../services/profile_action_gate.dart';
 
 class GroupChatPage extends StatefulWidget {
   final String groupId;
@@ -1318,9 +1319,18 @@ class _GroupChatPageState extends State<GroupChatPage>
     });
   }
 
+  Future<bool> _ensureProfileForGroupSend() {
+    return ProfileActionGate.ensure(context, kind: ProfileActionKind.groupSend);
+  }
+
   Future<void> _send({String? retryMessageId}) async {
     final myUid = uid;
     if (myUid == null || (!_canSend && retryMessageId == null)) return;
+
+    if (!await _ensureProfileForGroupSend()) {
+      return;
+    }
+    if (!mounted) return;
 
     final isRetry = retryMessageId != null;
     late final String text;
@@ -1544,6 +1554,11 @@ class _GroupChatPageState extends State<GroupChatPage>
     final myUid = uid;
     if (myUid == null || (!_canSend && retryMessageId == null)) return;
 
+    if (!await _ensureProfileForGroupSend()) {
+      return;
+    }
+    if (!mounted) return;
+
     final isRetry = retryMessageId != null;
     late final String pendingId;
     late final _PendingReplyData reply;
@@ -1680,6 +1695,11 @@ class _GroupChatPageState extends State<GroupChatPage>
   }) async {
     final myUid = uid;
     if (myUid == null || (!_canSend && retryMessageId == null)) return;
+
+    if (!await _ensureProfileForGroupSend()) {
+      return;
+    }
+    if (!mounted) return;
 
     final isRetry = retryMessageId != null;
     late final String pendingId;

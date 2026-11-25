@@ -1,14 +1,15 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../services/nearby_visibility.dart';
-import '../services/explore_only.dart';
-import '../services/presence_service.dart';
+import '../services/dm_block.dart';
 import '../services/user_interests.dart';
 import '../services/profile_about.dart';
 import '../services/profile_completion.dart';
 import '../services/profile_photo.dart';
+import '../services/push_after_age.dart';
 import '../widgets/profile_photo_picker.dart';
 import '../widgets/interest_chips.dart';
 import '../data/countries_data.dart';
@@ -72,7 +73,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
   double? _selectedLng;
 
   bool _hideInCity = false;
-  bool _exploreOnly = false;
+  bool _dmBlocked = false;
   List<String> _interests = const [];
   String _photoUrl = '';
   bool _photoBusy = false;
@@ -104,6 +105,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
   void initState() {
     super.initState();
     _load();
+    // b60: Completar perfil obrigatório só aparece depois da idade 18+.
+    // Garante o token para quem já estava travado aqui (lembrete de cadastro).
+    if (widget.blocking) unawaited(PushAfterAge.ensureForCurrentUser());
   }
 
   DocumentReference<Map<String, dynamic>> _userDoc(String uid) =>
@@ -162,7 +166,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
           : double.tryParse((savedLng ?? '').toString());
 
       _hideInCity = NearbyVisibility.hideInCityFromData(data);
-      _exploreOnly = data['exploreOnly'] == true;
+      _dmBlocked = DmBlock.isBlockedData(data);
       _interests = UserInterests.fromUserData(data);
       _photoUrl = ProfilePhoto.urlFromData(data);
       if (_photoUrl.isEmpty) {
@@ -562,7 +566,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
         'cityLat': _selectedLat,
         'cityLng': _selectedLng,
         ...NearbyVisibility.payloadForHide(_hideInCity),
-        'exploreOnly': _exploreOnly,
         UserInterests.field: UserInterests.sanitize(_interests),
         ..._hometownPayload(),
         'countryLocked': finalLocked,
@@ -600,13 +603,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
         'lng': _selectedLng,
         'location': _displayLocation,
         ...NearbyVisibility.payloadForHide(_hideInCity),
-        'exploreOnly': _exploreOnly,
         UserInterests.field: UserInterests.sanitize(_interests),
         'about': about,
         'languages': languages,
         'nativeLanguage': languages,
         // Modo "Só explorar": não se anuncia online.
-        if (!_exploreOnly) 'isOnline': true,
+        if (userData['exploreOnly'] != true) 'isOnline': true,
         'lastSeenAt': now,
         'email': email,
         'photoUrl': photoUrl,
@@ -629,14 +631,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
       }
 
       await _publicDoc(uid).set(publicPayload, SetOptions(merge: true));
-
-      // Modo "Só explorar": liga/desliga a publicação de presença no RTDB.
-      ExploreOnly.instance.setLocal(_exploreOnly);
-      if (_exploreOnly) {
-        await PresenceService.instance.stop();
-      } else {
-        unawaited(PresenceService.instance.start());
-      }
 
       if (!mounted) return;
 
@@ -918,39 +912,35 @@ class _EditProfilePageState extends State<EditProfilePage> {
     );
   }
 
-  Widget _exploreOnlyField() {
+  Widget _dmBlockedField() {
+    if (!_dmBlocked) return const SizedBox.shrink();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         border: Border.all(color: const Color(0xFFD1D5DB)),
         borderRadius: BorderRadius.circular(6),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _exploreOnly,
-            onChanged: (value) {
-              setState(() {
-                _exploreOnly = value;
-              });
-            },
-            title: Text(
-              AppTexts.current.get('explore_only_title'),
-              style: TextStyle(
+          const Icon(Icons.lock_outline_rounded, color: Color(0xFF313A5F)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              AppTexts.current.get('dm_blocked_meet_hint'),
+              style: const TextStyle(
                 fontWeight: FontWeight.w600,
                 color: Color(0xFF111827),
               ),
             ),
           ),
-          Padding(
-            padding: EdgeInsets.only(bottom: 6),
+          TextButton(
+            key: const Key('dm_blocked_unlock'),
+            onPressed: _saving ? null : _unlockDms,
             child: Text(
-              AppTexts.current.get('explore_only_info'),
-              style: TextStyle(
-                fontSize: 12,
-                color: Color(0xFF6B7280),
+              AppTexts.current.get('dm_blocked_unlock'),
+              style: const TextStyle(
+                color: Color(0xFF313A5F),
+                fontWeight: FontWeight.w800,
               ),
             ),
           ),
@@ -958,6 +948,15 @@ class _EditProfilePageState extends State<EditProfilePage> {
       ),
     );
   }
+
+  Future<void> _unlockDms() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    if (uid.isEmpty) return;
+    final ok = await DmBlock.unlockAndNotify(context);
+    if (!mounted) return;
+    if (ok) setState(() => _dmBlocked = false);
+  }
+
 
   Widget _cityField() {
     final t = AppTexts.current;
@@ -1296,8 +1295,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   const SizedBox(height: 12),
                   _nearbyField(),
                   const SizedBox(height: 12),
-                  _exploreOnlyField(),
-                  const SizedBox(height: 12),
+                  _dmBlockedField(),
+                  if (_dmBlocked) const SizedBox(height: 12),
                   InterestChips(
                     selected: _interests,
                     onChanged: (v) => setState(() => _interests = v),
